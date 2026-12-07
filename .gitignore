@@ -8,7 +8,11 @@
 /entry/oh_modules/
 /local.properties
 /build.log
+*.log
 *.hap
+
+# 本机签名配置（含证书路径与加密口令，禁止提交）
+/.sign/
 
 # IDE
 .idea/
