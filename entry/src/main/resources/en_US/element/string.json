@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Main module of the UAV nest control system"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Environmental monitoring and remote control for automated UAV nests"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "UAV Nest Control"
+    }
+  ]
+}

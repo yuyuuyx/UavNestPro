@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "2.0.0",
+  "description": "登录、机巢监控、地图、告警、用户与审计日志主模块",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {}
+}

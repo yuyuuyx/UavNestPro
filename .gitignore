@@ -1,0 +1,15 @@
+# 鸿蒙工程构建产物与本地缓存
+/build/
+/entry/build/
+/entry/.preview/
+/.hvigor/
+/oh_modules/
+/node_modules/
+/entry/oh_modules/
+/local.properties
+/build.log
+*.hap
+
+# IDE
+.idea/
+.DS_Store

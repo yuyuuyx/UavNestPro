@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "无人机机巢管控系统主模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "无人机自动机巢环境监测与远程管控系统"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "无人机机巢管控系统"
+    }
+  ]
+}

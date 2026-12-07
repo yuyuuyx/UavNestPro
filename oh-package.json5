@@ -1,0 +1,11 @@
+{
+  "modelVersion": "26.0.1",
+  "name": "uav-nest-pro",
+  "version": "2.0.0",
+  "description": "无人机机巢管控系统（HarmonyOS 原生 ArkTS 重构版）",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {},
+  "devDependencies": {}
+}
