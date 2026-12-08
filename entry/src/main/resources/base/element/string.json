@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "无人机机巢管控系统"
+    },
+    {
+      "name": "location_reason",
+      "value": "用于在机巢地图上定位您当前的位置"
     }
   ]
 }

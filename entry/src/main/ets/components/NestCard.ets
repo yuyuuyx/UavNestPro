@@ -1,12 +1,13 @@
 import {
+  formatBattery,
   formatReading,
   formatRelativeTime,
   lidText,
   workModeText
 } from '../common/Formatters';
-import { AppStrings, Language, languageOf } from '../localization/AppStrings';
+import { AppStrings } from '../localization/AppStrings';
 import { TextId } from '../localization/TextId';
-import { ChargingState, Nest, NestStatus } from '../model/Nest';
+import { Nest, NestStatus } from '../model/Nest';
 import { MiniMetric } from './MiniMetric';
 import { StatusChip } from './StatusChip';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../theme/AppTheme';
@@ -16,7 +17,6 @@ import { Dimens } from '../theme/Dimens';
 @Component
 export struct NestCard {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop nest: Nest = new Nest();
   @Prop selectMode: boolean = false;
   @Prop selected: boolean = false;
@@ -27,18 +27,30 @@ export struct NestCard {
   onLongPress: () => void = () => {
   };
 
+  /** 长按已触发删除，松手后的点击需要被忽略，避免误进详情页。 */
+  private suppressClick: boolean = false;
+  private suppressTimer: number = -1;
+
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
+  private chargingValue(): string {
+    return formatBattery(this.nest.battery);
   }
 
-  private chargingValue(): string {
-    return this.nest.charging === ChargingState.Charging ?
-      AppStrings.text(TextId.ChargingActive, this.language()) :
-      AppStrings.text(TextId.ChargingIdle, this.language());
+  /**
+   * 长按后短暂屏蔽点击；重复长按时重置计时，避免误吞后续点击。
+   */
+  private suppressNextClick(): void {
+    this.suppressClick = true;
+    if (this.suppressTimer !== -1) {
+      clearTimeout(this.suppressTimer);
+    }
+    this.suppressTimer = setTimeout(() => {
+      this.suppressClick = false;
+      this.suppressTimer = -1;
+    }, 600);
   }
 
   build() {
@@ -93,35 +105,35 @@ export struct NestCard {
         MiniMetric({
           value: formatReading(this.nest.temperature, 1),
           unit: '℃',
-          label: AppStrings.text(TextId.DetailSensorTemperature, this.language())
+          label: AppStrings.text(TextId.DetailSensorTemperature)
         })
         MiniMetric({
           value: formatReading(this.nest.humidity),
           unit: '%',
-          label: AppStrings.text(TextId.DetailSensorHumidity, this.language())
+          label: AppStrings.text(TextId.DetailSensorHumidity)
         })
         MiniMetric({
           value: formatReading(this.nest.illuminance),
           unit: 'lx',
-          label: AppStrings.text(TextId.DetailSensorIlluminance, this.language())
+          label: AppStrings.text(TextId.DetailSensorIlluminance)
         })
         MiniMetric({
           value: this.chargingValue(),
           unit: '',
-          label: AppStrings.text(TextId.DetailSensorCharging, this.language())
+          label: AppStrings.text(TextId.DetailSensorCharging)
         })
       }
       .width('100%')
       .margin({ top: Dimens.GAP_MD })
 
       Row() {
-        Text(AppStrings.format(TextId.CardLidMode, this.language(), lidText(this.nest.lid, this.language()),
-          workModeText(this.nest.mode, this.language())))
+        Text(AppStrings.format(TextId.CardLidMode, lidText(this.nest.lid),
+          workModeText(this.nest.mode)))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
           .layoutWeight(1)
-        Text(AppStrings.format(TextId.CardUpdated, this.language(),
-          formatRelativeTime(this.nest.updatedAt, this.language())))
+        Text(AppStrings.format(TextId.CardUpdated,
+          formatRelativeTime(this.nest.updatedAt)))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.nest.status === NestStatus.Alarm ? this.scheme().danger : this.scheme().textTertiary)
       }
@@ -138,6 +150,10 @@ export struct NestCard {
     })
     .shadow({ radius: 10, color: this.scheme().shadow, offsetX: 0, offsetY: 3 })
     .onClick(() => {
+      // 长按已经弹出删除确认，松手后的点击不再进入详情。
+      if (this.suppressClick) {
+        return;
+      }
       if (this.selectMode) {
         this.onToggleSelect();
       } else {
@@ -147,8 +163,15 @@ export struct NestCard {
     .parallelGesture(LongPressGesture({ repeat: false, duration: 500 })
       .onAction(() => {
         if (!this.selectMode) {
+          this.suppressClick = true;
           this.onLongPress();
         }
+      })
+      .onActionEnd(() => {
+        this.suppressNextClick();
+      })
+      .onActionCancel(() => {
+        this.suppressNextClick();
       }))
   }
 }

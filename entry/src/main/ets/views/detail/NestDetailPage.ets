@@ -1,12 +1,13 @@
 import {
   chargingText,
+  formatBattery,
   formatCoordinate,
   formatReading,
   formatRelativeTime,
   lidText,
   workModeText
 } from '../../common/Formatters';
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { NestCommand } from '../../model/Command';
 import { LidState, Nest } from '../../model/Nest';
@@ -20,7 +21,6 @@ import { StatusChip } from '../../components/StatusChip';
 @Component
 export struct NestDetailPage {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop nest: Nest = new Nest();
   @Prop topInset: number = 0;
   @Prop bottomInset: number = 0;
@@ -33,10 +33,6 @@ export struct NestDetailPage {
 
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
-  }
-
-  private language(): Language {
-    return languageOf(this.languageCode);
   }
 
   build() {
@@ -62,8 +58,8 @@ export struct NestDetailPage {
           .width('100%')
           .alignItems(VerticalAlign.Center)
 
-          Text(this.nest.deviceId + ' · ' + workModeText(this.nest.mode, this.language()) + ' · ' +
-            formatRelativeTime(this.nest.updatedAt, this.language()))
+          Text(this.nest.deviceId + ' · ' + workModeText(this.nest.mode) + ' · ' +
+            formatRelativeTime(this.nest.updatedAt))
             .width('100%')
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
@@ -83,14 +79,14 @@ export struct NestDetailPage {
           Row({ space: Dimens.GAP_SM }) {
             SensorTile({
               symbol: $r('sys.symbol.thermometer'),
-              label: AppStrings.text(TextId.DetailSensorTemperature, this.language()),
+              label: AppStrings.text(TextId.DetailSensorTemperature),
               value: formatReading(this.nest.temperature, 1),
               unit: '℃',
               accent: this.scheme().statusAlarm
             })
             SensorTile({
               symbol: $r('sys.symbol.drop'),
-              label: AppStrings.text(TextId.DetailSensorHumidity, this.language()),
+              label: AppStrings.text(TextId.DetailSensorHumidity),
               value: formatReading(this.nest.humidity),
               unit: '%',
               accent: this.scheme().accent
@@ -101,7 +97,7 @@ export struct NestDetailPage {
           Row({ space: Dimens.GAP_SM }) {
             SensorTile({
               symbol: $r('sys.symbol.lightbulb'),
-              label: AppStrings.text(TextId.DetailSensorIlluminance, this.language()),
+              label: AppStrings.text(TextId.DetailSensorIlluminance),
               value: formatReading(this.nest.illuminance),
               unit: 'lx',
               accent: this.scheme().statusCharging
@@ -109,8 +105,8 @@ export struct NestDetailPage {
             SensorTile({
               symbol: this.nest.lid === LidState.Open ? $r('sys.symbol.doors_and_windows_open') :
                 $r('sys.symbol.doors_and_windows_closed'),
-              label: AppStrings.text(TextId.DetailSensorLid, this.language()),
-              value: lidText(this.nest.lid, this.language()),
+              label: AppStrings.text(TextId.DetailSensorLid),
+              value: lidText(this.nest.lid),
               accent: this.scheme().info
             })
           }
@@ -120,13 +116,13 @@ export struct NestDetailPage {
           Row({ space: Dimens.GAP_SM }) {
             SensorTile({
               symbol: $r('sys.symbol.bolt'),
-              label: AppStrings.text(TextId.DetailSensorCharging, this.language()),
-              value: chargingText(this.nest.charging, this.language()),
+              label: AppStrings.text(TextId.DetailSensorCharging) + ' · ' + formatBattery(this.nest.battery),
+              value: chargingText(this.nest.charging),
               accent: this.scheme().statusOnline
             })
             SensorTile({
               symbol: $r('sys.symbol.location_up'),
-              label: AppStrings.text(TextId.DetailSensorCoordinates, this.language()),
+              label: AppStrings.text(TextId.DetailSensorCoordinates),
               value: formatCoordinate(this.nest.longitude) + ', ' + formatCoordinate(this.nest.latitude),
               accent: this.scheme().sensorViolet,
               smallValue: true
@@ -136,12 +132,12 @@ export struct NestDetailPage {
           .margin({ top: Dimens.GAP_SM })
 
           Column({ space: Dimens.GAP_MD }) {
-            this.infoRow(AppStrings.text(TextId.DetailAddress, this.language()), this.nest.address)
-            this.infoRow(AppStrings.text(TextId.DetailDeviceId, this.language()), this.nest.deviceId)
-            this.infoRow(AppStrings.text(TextId.DetailMode, this.language()),
-              workModeText(this.nest.mode, this.language()))
-            this.infoRow(AppStrings.text(TextId.DetailUpdated, this.language()),
-              formatRelativeTime(this.nest.updatedAt, this.language()))
+            this.infoRow(AppStrings.text(TextId.DetailAddress), this.nest.address)
+            this.infoRow(AppStrings.text(TextId.DetailDeviceId), this.nest.deviceId)
+            this.infoRow(AppStrings.text(TextId.DetailMode),
+              workModeText(this.nest.mode))
+            this.infoRow(AppStrings.text(TextId.DetailUpdated),
+              formatRelativeTime(this.nest.updatedAt))
           }
           .width('100%')
           .padding(Dimens.GAP_MD)
@@ -149,7 +145,7 @@ export struct NestDetailPage {
           .backgroundColor(this.scheme().surfaceMuted)
           .margin({ top: Dimens.GAP_MD })
 
-          Text(AppStrings.text(TextId.DetailControl, this.language()))
+          Text(AppStrings.text(TextId.DetailControl))
             .width('100%')
             .fontSize(Dimens.FONT_BODY)
             .fontWeight(FontWeight.Bold)
@@ -184,7 +180,7 @@ export struct NestDetailPage {
               .padding({ top: Dimens.GAP_SM })
           }
 
-          Text(AppStrings.text(TextId.DetailNote, this.language()))
+          Text(AppStrings.text(TextId.DetailNote))
             .width('100%')
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
@@ -225,7 +221,7 @@ export struct NestDetailPage {
   @Builder
   commandButton(textId: TextId, command: NestCommand, danger: boolean) {
     Row() {
-      Text(AppStrings.text(textId, this.language()))
+      Text(AppStrings.text(textId))
         .fontSize(Dimens.FONT_BODY)
         .fontColor(danger ? this.scheme().danger : this.scheme().textSecondary)
     }

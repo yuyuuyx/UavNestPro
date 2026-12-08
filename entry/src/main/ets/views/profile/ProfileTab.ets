@@ -1,4 +1,4 @@
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { AlertRecord, AlertState } from '../../model/Alert';
 import { Nest, NestStatus } from '../../model/Nest';
@@ -15,7 +15,6 @@ import { SettingSwitchRow } from '../../components/SettingSwitchRow';
 @Component
 export struct ProfileTab {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop username: string = '';
   @Prop displayName: string = '';
   @Prop role: UserRole = UserRole.User;
@@ -38,8 +37,6 @@ export struct ProfileTab {
   };
   onFollowSystemChange: (enabled: boolean) => void = () => {
   };
-  onToggleLanguage: () => void = () => {
-  };
   onAbout: () => void = () => {
   };
   onToast: (message: string) => void = () => {
@@ -49,10 +46,6 @@ export struct ProfileTab {
 
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
-  }
-
-  private language(): Language {
-    return languageOf(this.languageCode);
   }
 
   private onlineCount(): number {
@@ -81,14 +74,14 @@ export struct ProfileTab {
   }
 
   private displayNameText(): string {
-    return this.displayName.length > 0 ? this.displayName : roleText(this.role, this.language());
+    return this.displayName.length > 0 ? this.displayName : roleText(this.role);
   }
 
   build() {
     Column() {
       SearchField({
         value: this.query,
-        placeholder: AppStrings.text(TextId.ProfileSearchPlaceholder, this.language()),
+        placeholder: AppStrings.text(TextId.ProfileSearchPlaceholder),
         onValueChange: (value: string) => this.query = value
       })
 
@@ -112,7 +105,7 @@ export struct ProfileTab {
             .fontWeight(FontWeight.Bold)
             .fontColor(this.scheme().textPrimary)
           Text(this.username.length > 0 ? this.username :
-            AppStrings.text(TextId.SubtitleProfileGuest, this.language()))
+            AppStrings.text(TextId.SubtitleProfileGuest))
             .fontSize(Dimens.FONT_SMALL)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 4 })
@@ -120,7 +113,7 @@ export struct ProfileTab {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        Text(roleText(this.role, this.language()))
+        Text(roleText(this.role))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().accent)
           .padding({ left: 9, right: 9, top: 4, bottom: 4 })
@@ -135,17 +128,17 @@ export struct ProfileTab {
       .margin({ top: Dimens.GAP_MD })
       .onClick(() => {
         if (this.signedIn) {
-          this.onToast(AppStrings.text(TextId.ToastAccountManaged, this.language()));
+          this.onToast(AppStrings.text(TextId.ToastAccountManaged));
         } else {
           this.onSignIn();
         }
       })
 
       Row() {
-        this.statistic(this.nests.length.toString(), AppStrings.text(TextId.ProfileStatNests, this.language()))
-        this.statistic(this.onlineCount().toString(), AppStrings.text(TextId.ProfileStatOnline, this.language()))
+        this.statistic(this.nests.length.toString(), AppStrings.text(TextId.ProfileStatNests))
+        this.statistic(this.onlineCount().toString(), AppStrings.text(TextId.ProfileStatOnline))
         this.statistic(this.pendingAlertCount().toString(),
-          AppStrings.text(TextId.ProfileStatPending, this.language()),
+          AppStrings.text(TextId.ProfileStatPending),
           this.pendingAlertCount() > 0 ? this.scheme().danger : this.scheme().textPrimary)
       }
       .width('100%')
@@ -155,15 +148,14 @@ export struct ProfileTab {
       .border({ width: 1, color: this.scheme().border })
       .margin({ top: Dimens.GAP_SM })
 
-      if (this.matches(AppStrings.text(TextId.ProfileNotifications, this.language())) ||
-        this.matches(AppStrings.text(TextId.ProfileDarkMode, this.language())) ||
-        this.matches(AppStrings.text(TextId.ProfileFollowSystem, this.language())) ||
-        this.matches(AppStrings.text(TextId.ProfileLanguage, this.language()))) {
+      if (this.matches(AppStrings.text(TextId.ProfileNotifications)) ||
+        this.matches(AppStrings.text(TextId.ProfileDarkMode)) ||
+        this.matches(AppStrings.text(TextId.ProfileFollowSystem))) {
         Column() {
           SettingSwitchRow({
             symbol: $r('sys.symbol.bell'),
             iconColor: this.scheme().iconBlue,
-            label: AppStrings.text(TextId.ProfileNotifications, this.language()),
+            label: AppStrings.text(TextId.ProfileNotifications),
             isOn: this.notificationsEnabled,
             onSwitch: (enabled: boolean) => this.onNotificationsChange(enabled)
           })
@@ -171,7 +163,7 @@ export struct ProfileTab {
           SettingSwitchRow({
             symbol: $r('sys.symbol.moon'),
             iconColor: this.scheme().iconIndigo,
-            label: AppStrings.text(TextId.ProfileDarkMode, this.language()),
+            label: AppStrings.text(TextId.ProfileDarkMode),
             isOn: this.themeMode === ThemeMode.Dark,
             onSwitch: (dark: boolean) => this.onThemeChange(dark)
           })
@@ -179,17 +171,9 @@ export struct ProfileTab {
           SettingSwitchRow({
             symbol: $r('sys.symbol.gearshape'),
             iconColor: this.scheme().iconSlate,
-            label: AppStrings.text(TextId.ProfileFollowSystem, this.language()),
+            label: AppStrings.text(TextId.ProfileFollowSystem),
             isOn: this.followSystemTheme,
             onSwitch: (enabled: boolean) => this.onFollowSystemChange(enabled)
-          })
-          this.divider()
-          SettingRow({
-            symbol: $r('sys.symbol.character_book'),
-            iconColor: this.scheme().iconGreen,
-            label: AppStrings.text(TextId.ProfileLanguage, this.language()),
-            value: AppStrings.text(TextId.LanguageValue, this.language()),
-            onTap: () => this.onToggleLanguage()
           })
         }
         .width('100%')
@@ -201,31 +185,31 @@ export struct ProfileTab {
       }
 
       if (this.role === UserRole.Admin &&
-        (this.matches(AppStrings.text(TextId.ProfileAuditLogs, this.language())) ||
-          this.matches(AppStrings.text(TextId.ProfileUsers, this.language())) ||
-          this.matches(AppStrings.text(TextId.ProfileMqtt, this.language())))) {
+        (this.matches(AppStrings.text(TextId.ProfileAuditLogs)) ||
+          this.matches(AppStrings.text(TextId.ProfileUsers)) ||
+          this.matches(AppStrings.text(TextId.ProfileMqtt)))) {
         Column() {
           SettingRow({
             symbol: $r('sys.symbol.list_bullet'),
             iconColor: this.scheme().iconCyan,
-            label: AppStrings.text(TextId.ProfileAuditLogs, this.language()),
+            label: AppStrings.text(TextId.ProfileAuditLogs),
             onTap: () => this.onOpenLogs()
           })
           this.divider()
           SettingRow({
             symbol: $r('sys.symbol.person_2'),
             iconColor: this.scheme().iconViolet,
-            label: AppStrings.text(TextId.ProfileUsers, this.language()),
+            label: AppStrings.text(TextId.ProfileUsers),
             onTap: () => this.onOpenUsers()
           })
           this.divider()
           SettingRow({
             symbol: $r('sys.symbol.wifi'),
             iconColor: this.scheme().iconSky,
-            label: AppStrings.text(TextId.ProfileMqtt, this.language()),
-            value: AppStrings.text(TextId.MqttConnected, this.language()),
+            label: AppStrings.text(TextId.ProfileMqtt),
+            value: AppStrings.text(TextId.MqttConnected),
             showChevron: false,
-            onTap: () => this.onToast(AppStrings.text(TextId.ToastMqttOk, this.language()))
+            onTap: () => this.onToast(AppStrings.text(TextId.ToastMqttOk))
           })
         }
         .width('100%')
@@ -236,20 +220,20 @@ export struct ProfileTab {
         .margin({ top: Dimens.GAP_MD })
       }
 
-      if (this.matches(AppStrings.text(TextId.ProfileAbout, this.language())) ||
-        this.matches(AppStrings.text(TextId.ProfileSignOut, this.language()))) {
+      if (this.matches(AppStrings.text(TextId.ProfileAbout)) ||
+        this.matches(AppStrings.text(TextId.ProfileSignOut))) {
         Column() {
           SettingRow({
             symbol: $r('sys.symbol.info_circle'),
             iconColor: this.scheme().iconSlate,
-            label: AppStrings.text(TextId.ProfileAbout, this.language()),
+            label: AppStrings.text(TextId.ProfileAbout),
             onTap: () => this.onAbout()
           })
           this.divider()
           SettingRow({
             symbol: $r('sys.symbol.power'),
             iconColor: this.scheme().iconRed,
-            label: AppStrings.text(TextId.ProfileSignOut, this.language()),
+            label: AppStrings.text(TextId.ProfileSignOut),
             showChevron: false,
             danger: true,
             onTap: () => this.onSignOut()
@@ -263,8 +247,8 @@ export struct ProfileTab {
         .margin({ top: Dimens.GAP_MD })
       }
 
-      Text(AppStrings.text(TextId.AppName, this.language()) + ' · ' +
-        AppStrings.text(TextId.AppVersion, this.language()) + ' ' + AppConstants.APP_VERSION)
+      Text(AppStrings.text(TextId.AppName) + ' · ' +
+        AppStrings.text(TextId.AppVersion) + ' ' + AppConstants.APP_VERSION)
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(Dimens.FONT_CAPTION)

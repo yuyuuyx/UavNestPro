@@ -15,9 +15,6 @@ export enum TextId {
   Add = 'common.add',
   Ok = 'common.ok',
 
-  /* 语言 */
-  LanguageValue = 'language.value',
-
   /* 登录与注册 */
   LoginTitle = 'login.title',
   LoginSubtitle = 'login.subtitle',
@@ -134,6 +131,11 @@ export enum TextId {
   MapViewDetail = 'map.viewDetail',
   MapNearby = 'map.nearby',
   MapNote = 'map.note',
+  MapAmapNote = 'map.amapNote',
+  MapLoading = 'map.loading',
+  MapLocateDenied = 'map.locateDenied',
+  MapLocateFailed = 'map.locateFailed',
+  MapLocateUnavailable = 'map.locateUnavailable',
   MapRecenter = 'map.recenter',
   MapZoomIn = 'map.zoomIn',
   MapZoomOut = 'map.zoomOut',
@@ -161,7 +163,6 @@ export enum TextId {
   ProfileNotifications = 'profile.notifications',
   ProfileDarkMode = 'profile.darkMode',
   ProfileFollowSystem = 'profile.followSystem',
-  ProfileLanguage = 'profile.language',
   ProfileAuditLogs = 'profile.auditLogs',
   ProfileUsers = 'profile.users',
   ProfileMqtt = 'profile.mqtt',
@@ -191,6 +192,9 @@ export enum TextId {
   DetailFailed = 'detail.failed',
   DetailAutoConfirmTitle = 'detail.autoConfirmTitle',
   DetailAutoConfirmMessage = 'detail.autoConfirmMessage',
+  DetailEmergencyConfirmTitle = 'detail.emergencyConfirmTitle',
+  DetailEmergencyConfirmMessage = 'detail.emergencyConfirmMessage',
+  DetailEmergencyConfirmAction = 'detail.emergencyConfirmAction',
   ToastNoPermission = 'toast.noPermission',
   SessionExpired = 'toast.sessionExpired',
   SystemActor = 'logs.systemActor',

@@ -1,7 +1,6 @@
-﻿import { common } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import { AppConstants } from '../common/AppConstants';
 import { Logger } from '../common/Logger';
-import { Language, languageOf } from '../localization/AppStrings';
 import {
   Account,
   AccountDto,
@@ -36,7 +35,7 @@ import {
   WorkMode
 } from '../model/Nest';
 import { PreferencesStore } from './PreferencesStore';
-import { createBuiltinAccounts, createDefaultAlerts, createDefaultNests } from './SeedData';
+import { createBuiltinAccounts, createDefaultAlerts, createDefaultNests, DEMO_NEST_BATTERY } from './SeedData';
 import { ThemeMode, themeModeOf } from '../theme/AppTheme';
 
 /** 自检结果。 */
@@ -63,7 +62,6 @@ export class AppRepository {
   private sessionPersisted: boolean = false;
   private themeMode: ThemeMode = ThemeMode.Light;
   private themeManuallySet: boolean = false;
-  private language: Language = Language.Chinese;
   private notificationsEnabled: boolean = true;
   private failedAttempts: number = 0;
   private lockUntil: number = 0;
@@ -90,7 +88,6 @@ export class AppRepository {
     const storedTheme: string = this.store.getString(AppConstants.KEY_THEME, '');
     this.themeMode = themeModeOf(storedTheme.length === 0 ? ThemeMode.Light : storedTheme);
     this.themeManuallySet = this.store.getBoolean(AppConstants.KEY_THEME_MANUAL, false);
-    this.language = languageOf(this.store.getString(AppConstants.KEY_LANGUAGE, Language.Chinese));
     this.notificationsEnabled = this.store.getBoolean(AppConstants.KEY_NOTIFICATIONS, true);
     this.failedAttempts = this.store.getNumber(AppConstants.KEY_FAILED_ATTEMPTS, 0);
     this.lockUntil = this.store.getNumber(AppConstants.KEY_LOCK_UNTIL, 0);
@@ -144,20 +141,6 @@ export class AppRepository {
   setFollowSystemTheme(enabled: boolean): void {
     this.themeManuallySet = !enabled;
     this.store.putBoolean(AppConstants.KEY_THEME_MANUAL, this.themeManuallySet);
-  }
-
-  getLanguage(): Language {
-    return this.language;
-  }
-
-  /**
-   * 保存界面语言。
-   *
-   * @param language 语言
-   */
-  setLanguage(language: Language): void {
-    this.language = language;
-    this.store.putString(AppConstants.KEY_LANGUAGE, language);
   }
 
   isNotificationEnabled(): boolean {
@@ -430,6 +413,7 @@ export class AppRepository {
     nest.illuminance = null;
     nest.lid = LidState.Closed;
     nest.charging = ChargingState.Idle;
+    nest.battery = null;
     nest.mode = WorkMode.Auto;
     nest.longitude = longitude;
     nest.latitude = latitude;
@@ -804,6 +788,27 @@ export class AppRepository {
       return;
     }
     this.nests = loaded;
+    this.migrateDemoBattery();
+  }
+
+  /**
+   * 兼容旧版本数据：早期演示机巢没有电量字段，按演示值补齐并回写。
+   */
+  private migrateDemoBattery(): void {
+    let changed: boolean = false;
+    for (const nest of this.nests) {
+      if (nest.battery !== null) {
+        continue;
+      }
+      const demoBattery: number | undefined = DEMO_NEST_BATTERY.get(nest.id);
+      if (demoBattery !== undefined) {
+        nest.battery = demoBattery;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.persistNests();
+    }
   }
 
   private loadAlerts(): void {

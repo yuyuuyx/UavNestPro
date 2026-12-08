@@ -39,6 +39,8 @@ export class Nest {
   illuminance: number | null = null;
   lid: LidState = LidState.Closed;
   charging: ChargingState = ChargingState.Idle;
+  /** 电池电量百分比（0-100），null 表示设备未上报。 */
+  battery: number | null = null;
   mode: WorkMode = WorkMode.Auto;
   longitude: number = 0;
   latitude: number = 0;
@@ -61,6 +63,7 @@ export class Nest {
     copy.illuminance = this.illuminance;
     copy.lid = this.lid;
     copy.charging = this.charging;
+    copy.battery = this.battery;
     copy.mode = this.mode;
     copy.longitude = this.longitude;
     copy.latitude = this.latitude;
@@ -81,6 +84,7 @@ export interface NestDto {
   illuminance?: number | null;
   lid?: string;
   charging?: string;
+  battery?: number | null;
   mode?: string;
   longitude?: number;
   latitude?: number;
@@ -154,6 +158,7 @@ export function nestFromDto(dto: NestDto): Nest {
   nest.illuminance = dto.illuminance === undefined ? null : dto.illuminance;
   nest.lid = lidStateOf(dto.lid);
   nest.charging = chargingStateOf(dto.charging);
+  nest.battery = dto.battery === undefined ? null : dto.battery;
   nest.mode = workModeOf(dto.mode);
   nest.longitude = dto.longitude === undefined ? 0 : dto.longitude;
   nest.latitude = dto.latitude === undefined ? 0 : dto.latitude;
@@ -179,6 +184,7 @@ export function nestToDto(nest: Nest): NestDto {
     illuminance: nest.illuminance,
     lid: nest.lid,
     charging: nest.charging,
+    battery: nest.battery,
     mode: nest.mode,
     longitude: nest.longitude,
     latitude: nest.latitude,

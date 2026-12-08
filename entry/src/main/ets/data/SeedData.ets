@@ -30,7 +30,7 @@ export function createBuiltinAccounts(): Account[] {
 }
 
 function createNest(id: string, name: string, deviceId: string, status: NestStatus, temperature: number,
-  humidity: number, illuminance: number, lid: LidState, charging: ChargingState, mode: WorkMode,
+  humidity: number, illuminance: number, lid: LidState, charging: ChargingState, battery: number, mode: WorkMode,
   longitude: number, latitude: number, address: string, updatedAgo: number): Nest {
   const nest: Nest = new Nest();
   nest.id = id;
@@ -42,6 +42,7 @@ function createNest(id: string, name: string, deviceId: string, status: NestStat
   nest.illuminance = illuminance;
   nest.lid = lid;
   nest.charging = charging;
+  nest.battery = battery;
   nest.mode = mode;
   nest.longitude = longitude;
   nest.latitude = latitude;
@@ -51,6 +52,20 @@ function createNest(id: string, name: string, deviceId: string, status: NestStat
 }
 
 /**
+ * 内置演示机巢的演示电量。
+ *
+ * 既用于首次启动的演示数据，也用于旧版本数据（没有电量字段）的升级补齐。
+ */
+export const DEMO_NEST_BATTERY: Map<string, number> = new Map<string, number>([
+  ['n1', 82],
+  ['n2', 46],
+  ['n3', 63],
+  ['n4', 18],
+  ['n5', 91],
+  ['n6', 74]
+]);
+
+/**
  * 内置机巢数据。
  *
  * @returns 机巢列表
@@ -58,17 +73,23 @@ function createNest(id: string, name: string, deviceId: string, status: NestStat
 export function createDefaultNests(): Nest[] {
   const nests: Nest[] = [];
   nests.push(createNest('n1', '西安航空学院机巢-01', 'DN-2026-01', NestStatus.Online, 26.4, 52, 680,
-    LidState.Closed, ChargingState.Idle, WorkMode.Auto, 108.9465, 34.3268, '西安市阎良区航空城大道', 40000));
+    LidState.Closed, ChargingState.Idle, DEMO_NEST_BATTERY.get('n1') ?? 0, WorkMode.Auto, 108.9465, 34.3268,
+    '西安市阎良区航空城大道', 40000));
   nests.push(createNest('n2', '无人机机巢-02', 'DN-2026-02', NestStatus.Alarm, 41.2, 38, 910,
-    LidState.Closed, ChargingState.Idle, WorkMode.Auto, 109.0128, 34.3552, '西安市阎良区迎宾路', 120000));
+    LidState.Closed, ChargingState.Idle, DEMO_NEST_BATTERY.get('n2') ?? 0, WorkMode.Auto, 109.0128, 34.3552,
+    '西安市阎良区迎宾路', 120000));
   nests.push(createNest('n3', '无人机机巢-03', 'DN-2026-03', NestStatus.Charging, 24.8, 56, 120,
-    LidState.Closed, ChargingState.Charging, WorkMode.Manual, 108.9210, 34.3890, '西安市临潼区秦汉大道', 75000));
+    LidState.Closed, ChargingState.Charging, DEMO_NEST_BATTERY.get('n3') ?? 0, WorkMode.Manual, 108.9210, 34.3890,
+    '西安市临潼区秦汉大道', 75000));
   nests.push(createNest('n4', '无人机机巢-04', 'DN-2026-04', NestStatus.Offline, 19.6, 61, 0,
-    LidState.Closed, ChargingState.Idle, WorkMode.Auto, 108.8732, 34.3115, '西安市高陵区鹿苑大道', 3600000));
+    LidState.Closed, ChargingState.Idle, DEMO_NEST_BATTERY.get('n4') ?? 0, WorkMode.Auto, 108.8732, 34.3115,
+    '西安市高陵区鹿苑大道', 3600000));
   nests.push(createNest('n5', '无人机机巢-05', 'DN-2026-05', NestStatus.Online, 29.1, 44, 1250,
-    LidState.Open, ChargingState.Idle, WorkMode.Auto, 108.9888, 34.3012, '西安市阎良区蓝天路', 25000));
+    LidState.Open, ChargingState.Idle, DEMO_NEST_BATTERY.get('n5') ?? 0, WorkMode.Auto, 108.9888, 34.3012,
+    '西安市阎良区蓝天路', 25000));
   nests.push(createNest('n6', '无人机机巢-06', 'DN-2026-06', NestStatus.Online, 27.6, 49, 430,
-    LidState.Closed, ChargingState.Idle, WorkMode.Manual, 108.9355, 34.3728, '西安市阎良区航空一路', 60000));
+    LidState.Closed, ChargingState.Idle, DEMO_NEST_BATTERY.get('n6') ?? 0, WorkMode.Manual, 108.9355, 34.3728,
+    '西安市阎良区航空一路', 60000));
   return nests;
 }
 

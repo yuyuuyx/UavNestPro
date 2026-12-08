@@ -1,4 +1,3 @@
-import { Language, languageOf } from '../localization/AppStrings';
 import { NestStatus } from '../model/Nest';
 import { statusText } from '../common/Formatters';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../theme/AppTheme';
@@ -9,16 +8,11 @@ import { Dimens } from '../theme/Dimens';
 @Component
 export struct StatusChip {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop status: NestStatus = NestStatus.Offline;
   @Prop showDot: boolean = true;
 
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
-  }
-
-  private language(): Language {
-    return languageOf(this.languageCode);
   }
 
   build() {
@@ -30,7 +24,7 @@ export struct StatusChip {
           .borderRadius(3)
           .backgroundColor(statusStyleOf(this.status, this.scheme()).foreground)
       }
-      Text(statusText(this.status, this.language()))
+      Text(statusText(this.status))
         .fontSize(Dimens.FONT_CAPTION)
         .fontWeight(FontWeight.Medium)
         .fontColor(statusStyleOf(this.status, this.scheme()).foreground)

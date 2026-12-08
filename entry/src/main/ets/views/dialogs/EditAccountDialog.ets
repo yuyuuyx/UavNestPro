@@ -2,7 +2,7 @@ import { AuthError, AuthResult } from '../../model/Auth';
 import { Account, UserRole } from '../../model/User';
 import { roleText } from '../../common/Formatters';
 import { Validators, ValidationError } from '../../common/Validators';
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
@@ -13,7 +13,6 @@ import { AppTextField } from '../../components/AppTextField';
 @Component
 export struct EditAccountDialog {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop accountId: string = '';
   @Prop accounts: Account[] = [];
   onCancel: () => void = () => {
@@ -45,31 +44,27 @@ export struct EditAccountDialog {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
-
   private validationText(error: ValidationError): string {
     if (error === ValidationError.UsernameEmpty) {
-      return AppStrings.text(TextId.ValidationUsernameEmpty, this.language());
+      return AppStrings.text(TextId.ValidationUsernameEmpty);
     }
     if (error === ValidationError.UsernameLength) {
-      return AppStrings.text(TextId.ValidationUsernameLength, this.language());
+      return AppStrings.text(TextId.ValidationUsernameLength);
     }
     if (error === ValidationError.UsernameFormat) {
-      return AppStrings.text(TextId.ValidationUsernameFormat, this.language());
+      return AppStrings.text(TextId.ValidationUsernameFormat);
     }
     if (error === ValidationError.PasswordEmpty) {
-      return AppStrings.text(TextId.ValidationPasswordEmpty, this.language());
+      return AppStrings.text(TextId.ValidationPasswordEmpty);
     }
     if (error === ValidationError.PasswordTooShort) {
-      return AppStrings.text(TextId.ValidationPasswordShort, this.language());
+      return AppStrings.text(TextId.ValidationPasswordShort);
     }
     if (error === ValidationError.PasswordTooLong) {
-      return AppStrings.text(TextId.ValidationPasswordLong, this.language());
+      return AppStrings.text(TextId.ValidationPasswordLong);
     }
     if (error === ValidationError.PasswordContainsSpace) {
-      return AppStrings.text(TextId.ValidationPasswordSpace, this.language());
+      return AppStrings.text(TextId.ValidationPasswordSpace);
     }
     return '';
   }
@@ -83,9 +78,9 @@ export struct EditAccountDialog {
     }
     const result: AuthResult = this.onSave(this.username.trim(), this.password);
     if (result.error === AuthError.UsernameTaken) {
-      this.message = AppStrings.text(TextId.AuthUsernameTaken, this.language());
+      this.message = AppStrings.text(TextId.AuthUsernameTaken);
     } else if (!result.isSuccess()) {
-      this.message = AppStrings.text(TextId.AuthUserNotFound, this.language());
+      this.message = AppStrings.text(TextId.AuthUserNotFound);
     }
   }
 
@@ -98,20 +93,20 @@ export struct EditAccountDialog {
         .onClick(() => this.onCancel())
 
       Column() {
-        Text(AppStrings.text(TextId.UsersEditTitle, this.language()))
+        Text(AppStrings.text(TextId.UsersEditTitle))
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.scheme().textPrimary)
-        Text(AppStrings.format(TextId.UsersEditHint, this.language(), this.originalUsername,
-          roleText(this.role, this.language())))
+        Text(AppStrings.format(TextId.UsersEditHint, this.originalUsername,
+          roleText(this.role)))
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().textTertiary)
           .margin({ top: 5, bottom: Dimens.GAP_LG })
 
         AppTextField({
-          label: AppStrings.text(TextId.Account, this.language()),
+          label: AppStrings.text(TextId.Account),
           value: this.username,
-          placeholder: AppStrings.text(TextId.AccountPlaceholder, this.language()),
+          placeholder: AppStrings.text(TextId.AccountPlaceholder),
           compact: true,
           maxLength: 20,
           errorText: this.validationText(this.usernameError),
@@ -125,9 +120,9 @@ export struct EditAccountDialog {
         Row().height(Dimens.GAP_MD)
 
         AppTextField({
-          label: AppStrings.text(TextId.Password, this.language()),
+          label: AppStrings.text(TextId.Password),
           value: this.password,
-          placeholder: AppStrings.text(TextId.PasswordPlaceholder, this.language()),
+          placeholder: AppStrings.text(TextId.PasswordPlaceholder),
           password: true,
           compact: true,
           maxLength: 32,
@@ -150,7 +145,7 @@ export struct EditAccountDialog {
           Blank()
           Column() {
             AppButton({
-              label: AppStrings.text(TextId.Cancel, this.language()),
+              label: AppStrings.text(TextId.Cancel),
               kind: ButtonKind.Ghost,
               compact: true,
               onTap: () => this.onCancel()
@@ -160,7 +155,7 @@ export struct EditAccountDialog {
 
           Column() {
             AppButton({
-              label: AppStrings.text(TextId.Save, this.language()),
+              label: AppStrings.text(TextId.Save),
               kind: ButtonKind.Primary,
               compact: true,
               onTap: () => this.submit()

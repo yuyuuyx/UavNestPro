@@ -10,7 +10,7 @@ import { Account, Permission, Session, UserRole } from '../model/User';
 import { AppConstants } from '../common/AppConstants';
 import { Logger } from '../common/Logger';
 import { WindowStyler } from '../common/WindowStyler';
-import { AppStrings, Language, languageOf } from '../localization/AppStrings';
+import { AppStrings } from '../localization/AppStrings';
 import { TextId } from '../localization/TextId';
 import { AppRepository } from '../data/AppRepository';
 import { ColorScheme, schemeOf, ThemeMode, themeModeOf } from '../theme/AppTheme';
@@ -32,7 +32,6 @@ import { UsersPage } from '../views/users/UsersPage';
 @Component
 struct Index {
   @StorageLink('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageLink('appLanguage') languageCode: string = Language.Chinese;
 
   @State private signedIn: boolean = false;
   @State private username: string = '';
@@ -66,7 +65,6 @@ struct Index {
   aboutToAppear(): void {
     this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     this.themeMode = this.repository.getThemeMode();
-    this.languageCode = this.repository.getLanguage();
     this.notificationsEnabled = this.repository.isNotificationEnabled();
     this.followSystemTheme = !this.repository.isThemeManuallySet();
     this.syncData();
@@ -133,10 +131,6 @@ struct Index {
 
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
-  }
-
-  private language(): Language {
-    return languageOf(this.languageCode);
   }
 
   /* ---------------- 窗口与安全区 ---------------- */
@@ -235,7 +229,7 @@ struct Index {
     }
     this.syncData();
     const name: string = this.displayName.length > 0 ? this.displayName : this.username;
-    this.toast(AppStrings.format(TextId.WelcomeBack, this.language(), name));
+    this.toast(AppStrings.format(TextId.WelcomeBack, name));
     setTimeout(() => this.hideLogin(), 120);
     return result;
   }
@@ -263,7 +257,7 @@ struct Index {
     this.usersVisible = false;
     this.editAccountId = '';
     this.addNestVisible = false;
-    this.toast(AppStrings.text(TextId.ToastSignedOut, this.language()));
+    this.toast(AppStrings.text(TextId.ToastSignedOut));
     this.loginTimer = setTimeout(() => this.showLogin(), 260);
   }
 
@@ -274,12 +268,12 @@ struct Index {
     }
     if (this.signedIn) {
       this.syncData();
-      this.toast(AppStrings.text(TextId.SessionExpired, this.language()));
+      this.toast(AppStrings.text(TextId.SessionExpired));
       this.showLogin();
       return false;
     }
     this.showLogin();
-    this.toast(AppStrings.text(TextId.LockedTitle, this.language()));
+    this.toast(AppStrings.text(TextId.LockedTitle));
     return false;
   }
 
@@ -288,8 +282,8 @@ struct Index {
       return false;
     }
     if (!this.repository.hasPermission(permission)) {
-      this.toast(AppStrings.format(TextId.ToastNoPermission, this.language(),
-        AppStrings.text(labelId, this.language())));
+      this.toast(AppStrings.format(TextId.ToastNoPermission,
+        AppStrings.text(labelId)));
       return false;
     }
     return true;
@@ -332,7 +326,7 @@ struct Index {
     this.repository.addNest(name, deviceId, longitude, latitude);
     this.addNestVisible = false;
     this.syncData();
-    this.toast(AppStrings.text(TextId.ToastNestAdded, this.language()));
+    this.toast(AppStrings.text(TextId.ToastNestAdded));
   }
 
   private runCommand(command: NestCommand): void {
@@ -343,17 +337,21 @@ struct Index {
     if (nest === null) {
       return;
     }
+    if (command === NestCommand.EmergencyStop) {
+      this.confirmEmergencyStop(command);
+      return;
+    }
     if (nest.mode === WorkMode.Auto) {
       this.getUIContext().showAlertDialog({
-        title: AppStrings.text(TextId.DetailAutoConfirmTitle, this.language()),
-        message: AppStrings.text(TextId.DetailAutoConfirmMessage, this.language()),
+        title: AppStrings.text(TextId.DetailAutoConfirmTitle),
+        message: AppStrings.text(TextId.DetailAutoConfirmMessage),
         primaryButton: {
-          value: AppStrings.text(TextId.Cancel, this.language()),
+          value: AppStrings.text(TextId.Cancel),
           action: () => {
           }
         },
         secondaryButton: {
-          value: AppStrings.text(TextId.Confirm, this.language()),
+          value: AppStrings.text(TextId.Confirm),
           fontColor: this.scheme().accent,
           action: () => this.executeCommand(command)
         }
@@ -363,23 +361,45 @@ struct Index {
     this.executeCommand(command);
   }
 
+  /**
+   * 急停前二次确认：急停会立即中断机巢动作，必须显式确认。
+   *
+   * @param command 急停指令
+   */
+  private confirmEmergencyStop(command: NestCommand): void {
+    this.getUIContext().showAlertDialog({
+      title: AppStrings.text(TextId.DetailEmergencyConfirmTitle),
+      message: AppStrings.text(TextId.DetailEmergencyConfirmMessage),
+      primaryButton: {
+        value: AppStrings.text(TextId.Cancel),
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: AppStrings.text(TextId.DetailEmergencyConfirmAction),
+        fontColor: this.scheme().danger,
+        action: () => this.executeCommand(command)
+      }
+    });
+  }
+
   private executeCommand(command: NestCommand): void {
     const nestId: string = this.detailNestId;
     const requestId: string = 'CMD-' + Date.now().toString().slice(-6);
     this.commandResultIsError = false;
-    this.commandResult = AppStrings.format(TextId.DetailPending, this.language(), requestId);
+    this.commandResult = AppStrings.format(TextId.DetailPending, requestId);
     setTimeout(() => {
       const success: boolean = this.repository.executeCommand(nestId, command);
       if (!success) {
         if (this.detailNestId === nestId) {
-          this.commandResult = AppStrings.text(TextId.DetailFailed, this.language());
+          this.commandResult = AppStrings.text(TextId.DetailFailed);
           this.commandResultIsError = true;
         }
         return;
       }
       this.syncData();
       if (this.detailNestId === nestId) {
-        this.commandResult = AppStrings.text(TextId.DetailSuccess, this.language());
+        this.commandResult = AppStrings.text(TextId.DetailSuccess);
       }
     }, 750);
   }
@@ -391,7 +411,7 @@ struct Index {
     const removed: number = this.repository.deleteNests(nestIds);
     if (removed > 0) {
       this.syncData();
-      this.toast(AppStrings.format(TextId.ToastNestsDeleted, this.language(), removed.toString()));
+      this.toast(AppStrings.format(TextId.ToastNestsDeleted, removed.toString()));
     }
   }
 
@@ -401,13 +421,13 @@ struct Index {
     }
     const result = this.repository.runSelfCheck();
     this.syncData();
-    this.toast(AppStrings.format(TextId.ToastSelfCheck, this.language(), result.deviceCount.toString(),
+    this.toast(AppStrings.format(TextId.ToastSelfCheck, result.deviceCount.toString(),
       result.alarmCount.toString()));
   }
 
   private refresh(): void {
     this.syncData();
-    this.toast(AppStrings.text(TextId.ToastSynced, this.language()));
+    this.toast(AppStrings.text(TextId.ToastSynced));
   }
 
   /* ---------------- 告警 ---------------- */
@@ -418,8 +438,8 @@ struct Index {
     }
     const count: number = this.repository.markAllAlertsRead();
     this.syncData();
-    this.toast(count > 0 ? AppStrings.text(TextId.ToastAllRead, this.language()) :
-      AppStrings.text(TextId.ToastNoUnread, this.language()));
+    this.toast(count > 0 ? AppStrings.text(TextId.ToastAllRead) :
+      AppStrings.text(TextId.ToastNoUnread));
   }
 
   private markAlertRead(alertId: string): void {
@@ -447,7 +467,7 @@ struct Index {
     const removed: number = this.repository.deleteAlerts(alertIds);
     if (removed > 0) {
       this.syncData();
-      this.toast(AppStrings.format(TextId.ToastAlertsDeleted, this.language(), removed.toString()));
+      this.toast(AppStrings.format(TextId.ToastAlertsDeleted, removed.toString()));
     }
   }
 
@@ -463,20 +483,20 @@ struct Index {
 
   private clearLogs(): void {
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(TextId.LogsClearConfirmTitle, this.language()),
-      message: AppStrings.text(TextId.LogsClearConfirmMessage, this.language()),
+      title: AppStrings.text(TextId.LogsClearConfirmTitle),
+      message: AppStrings.text(TextId.LogsClearConfirmMessage),
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel, this.language()),
+        value: AppStrings.text(TextId.Cancel),
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.LogsClear, this.language()),
+        value: AppStrings.text(TextId.LogsClear),
         fontColor: this.scheme().danger,
         action: () => {
           this.repository.clearLogs();
           this.logs = this.repository.listLogs();
-          this.toast(AppStrings.text(TextId.ToastLogsCleared, this.language()));
+          this.toast(AppStrings.text(TextId.ToastLogsCleared));
         }
       }
     });
@@ -497,13 +517,18 @@ struct Index {
     }
     this.syncData();
     this.editAccountId = '';
-    this.toast(AppStrings.text(TextId.ToastAccountSaved, this.language()));
+    this.toast(AppStrings.text(TextId.ToastAccountSaved));
     return result;
   }
 
   /* ---------------- 偏好设置 ---------------- */
 
   private setDarkMode(dark: boolean): void {
+    // 跟随系统时，系统日夜切换会改变开关的 isOn 并回调 onChange；
+    // 与当前主题一致的“设置”说明不是用户操作，直接忽略，避免误关跟随系统。
+    if (dark === (this.themeMode === ThemeMode.Dark)) {
+      return;
+    }
     const mode: ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
     this.repository.setThemeMode(mode, true);
     this.followSystemTheme = false;
@@ -550,12 +575,6 @@ struct Index {
     WindowStyler.setBackground(this.mainWindow, this.scheme().pageBackground);
   }
 
-  private toggleLanguage(): void {
-    const next: Language = this.language() === Language.Chinese ? Language.English : Language.Chinese;
-    this.repository.setLanguage(next);
-    this.languageCode = next;
-  }
-
   private setNotifications(enabled: boolean): void {
     this.repository.setNotificationEnabled(enabled);
     this.notificationsEnabled = enabled;
@@ -563,10 +582,10 @@ struct Index {
 
   private showAbout(): void {
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(TextId.ProfileAboutTitle, this.language()),
-      message: AppStrings.text(TextId.ProfileAboutMessage, this.language()),
+      title: AppStrings.text(TextId.ProfileAboutTitle),
+      message: AppStrings.text(TextId.ProfileAboutMessage),
       confirm: {
-        value: AppStrings.text(TextId.Ok, this.language()),
+        value: AppStrings.text(TextId.Ok),
         action: () => {
         }
       }
@@ -611,7 +630,6 @@ struct Index {
         onNotificationsChange: (enabled: boolean) => this.setNotifications(enabled),
         onThemeChange: (dark: boolean) => this.setDarkMode(dark),
         onFollowSystemChange: (enabled: boolean) => this.setFollowSystemTheme(enabled),
-        onToggleLanguage: () => this.toggleLanguage(),
         onAbout: () => this.showAbout(),
         onToast: (message: string) => this.toast(message),
         onSelfCheck: () => this.selfCheck(),

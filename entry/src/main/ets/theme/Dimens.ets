@@ -48,7 +48,7 @@ export class Dimens {
   /** 顶部标题区高度。 */
   static readonly HEADER_HEIGHT: number = 72;
   /** 地图默认高度。 */
-  static readonly MAP_HEIGHT: number = 320;
+  static readonly MAP_HEIGHT: number = 440;
   static readonly AVATAR_SIZE: number = 52;
   static readonly BADGE_SIZE: number = 14;
 }

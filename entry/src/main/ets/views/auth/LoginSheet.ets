@@ -1,6 +1,6 @@
 import { AuthError, AuthResult } from '../../model/Auth';
 import { Validators, ValidationError } from '../../common/Validators';
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
@@ -18,7 +18,6 @@ enum AuthMode {
 @Component
 export struct LoginSheet {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop bottomInset: number = 0;
 
   onLogin: (username: string, password: string, remember: boolean) => AuthResult =
@@ -44,56 +43,52 @@ export struct LoginSheet {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
-
   private validationText(error: ValidationError): string {
     if (error === ValidationError.UsernameEmpty) {
-      return AppStrings.text(TextId.ValidationUsernameEmpty, this.language());
+      return AppStrings.text(TextId.ValidationUsernameEmpty);
     }
     if (error === ValidationError.UsernameLength) {
-      return AppStrings.text(TextId.ValidationUsernameLength, this.language());
+      return AppStrings.text(TextId.ValidationUsernameLength);
     }
     if (error === ValidationError.UsernameFormat) {
-      return AppStrings.text(TextId.ValidationUsernameFormat, this.language());
+      return AppStrings.text(TextId.ValidationUsernameFormat);
     }
     if (error === ValidationError.PasswordEmpty) {
-      return AppStrings.text(TextId.ValidationPasswordEmpty, this.language());
+      return AppStrings.text(TextId.ValidationPasswordEmpty);
     }
     if (error === ValidationError.PasswordTooShort) {
-      return AppStrings.text(TextId.ValidationPasswordShort, this.language());
+      return AppStrings.text(TextId.ValidationPasswordShort);
     }
     if (error === ValidationError.PasswordTooLong) {
-      return AppStrings.text(TextId.ValidationPasswordLong, this.language());
+      return AppStrings.text(TextId.ValidationPasswordLong);
     }
     if (error === ValidationError.PasswordContainsSpace) {
-      return AppStrings.text(TextId.ValidationPasswordSpace, this.language());
+      return AppStrings.text(TextId.ValidationPasswordSpace);
     }
     if (error === ValidationError.ConfirmationEmpty) {
-      return AppStrings.text(TextId.ValidationConfirmationEmpty, this.language());
+      return AppStrings.text(TextId.ValidationConfirmationEmpty);
     }
     if (error === ValidationError.ConfirmationMismatch) {
-      return AppStrings.text(TextId.ValidationConfirmationMismatch, this.language());
+      return AppStrings.text(TextId.ValidationConfirmationMismatch);
     }
     return '';
   }
 
   private authMessage(result: AuthResult): string {
     if (result.error === AuthError.Locked) {
-      return AppStrings.format(TextId.LockedMessage, this.language(), result.lockSeconds.toString());
+      return AppStrings.format(TextId.LockedMessage, result.lockSeconds.toString());
     }
     if (result.error === AuthError.UserNotFound) {
-      return AppStrings.text(TextId.AuthUserNotFound, this.language());
+      return AppStrings.text(TextId.AuthUserNotFound);
     }
     if (result.error === AuthError.WrongPassword) {
       if (result.attemptsLeft > 0) {
-        return AppStrings.format(TextId.AttemptsLeft, this.language(), result.attemptsLeft.toString());
+        return AppStrings.format(TextId.AttemptsLeft, result.attemptsLeft.toString());
       }
-      return AppStrings.text(TextId.AuthWrongPassword, this.language());
+      return AppStrings.text(TextId.AuthWrongPassword);
     }
     if (result.error === AuthError.UsernameTaken) {
-      return AppStrings.text(TextId.AuthUsernameTaken, this.language());
+      return AppStrings.text(TextId.AuthUsernameTaken);
     }
     return '';
   }
@@ -129,7 +124,7 @@ export struct LoginSheet {
       this.username = username;
       this.password = '';
       this.confirmation = '';
-      this.message = AppStrings.text(TextId.RegisterSuccess, this.language());
+      this.message = AppStrings.text(TextId.RegisterSuccess);
       this.messageIsError = false;
       return;
     }
@@ -166,11 +161,11 @@ export struct LoginSheet {
           .borderRadius(10)
           .draggable(false)
         Column() {
-          Text(AppStrings.text(TextId.AppName, this.language()))
+          Text(AppStrings.text(TextId.AppName))
             .fontSize(Dimens.FONT_BODY)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.scheme().textPrimary)
-          Text(AppStrings.text(TextId.AppSubtitle, this.language()))
+          Text(AppStrings.text(TextId.AppSubtitle))
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 3 })
@@ -184,8 +179,7 @@ export struct LoginSheet {
       Scroll() {
         Column() {
           Row() {
-            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.LoginTitle : TextId.RegisterTitle,
-              this.language()))
+            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.LoginTitle : TextId.RegisterTitle))
               .fontSize(26)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.scheme().textPrimary)
@@ -200,17 +194,16 @@ export struct LoginSheet {
           .width('100%')
           .alignItems(VerticalAlign.Top)
 
-          Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.LoginSubtitle : TextId.RegisterSubtitle,
-            this.language()))
+          Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.LoginSubtitle : TextId.RegisterSubtitle))
             .width('100%')
             .fontSize(Dimens.FONT_SMALL)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 6, bottom: Dimens.GAP_LG })
 
           AppTextField({
-            label: AppStrings.text(TextId.Account, this.language()),
+            label: AppStrings.text(TextId.Account),
             value: this.username,
-            placeholder: AppStrings.text(TextId.AccountPlaceholder, this.language()),
+            placeholder: AppStrings.text(TextId.AccountPlaceholder),
             maxLength: 20,
             errorText: this.validationText(this.usernameError),
             onValueChange: (value: string) => {
@@ -222,10 +215,10 @@ export struct LoginSheet {
           Row().height(Dimens.GAP_MD)
 
           AppTextField({
-            label: AppStrings.text(TextId.Password, this.language()),
+            label: AppStrings.text(TextId.Password),
             value: this.password,
             placeholder: AppStrings.text(this.mode === AuthMode.Login ? TextId.PasswordPlaceholder :
-              TextId.RegisterPasswordPlaceholder, this.language()),
+              TextId.RegisterPasswordPlaceholder),
             password: true,
             maxLength: 32,
             errorText: this.validationText(this.passwordError),
@@ -238,9 +231,9 @@ export struct LoginSheet {
           if (this.mode === AuthMode.Register) {
             Row().height(Dimens.GAP_MD)
             AppTextField({
-              label: AppStrings.text(TextId.ConfirmPassword, this.language()),
+              label: AppStrings.text(TextId.ConfirmPassword),
               value: this.confirmation,
-              placeholder: AppStrings.text(TextId.ConfirmPasswordPlaceholder, this.language()),
+              placeholder: AppStrings.text(TextId.ConfirmPasswordPlaceholder),
               password: true,
               maxLength: 32,
               errorText: this.validationText(this.confirmationError),
@@ -256,7 +249,7 @@ export struct LoginSheet {
               Toggle({ type: ToggleType.Switch, isOn: this.remember })
                 .selectedColor(this.scheme().accent)
                 .onChange((isOn: boolean) => this.remember = isOn)
-              Text(AppStrings.text(TextId.RememberMe, this.language()))
+              Text(AppStrings.text(TextId.RememberMe))
                 .fontSize(Dimens.FONT_SMALL)
                 .fontColor(this.scheme().textTertiary)
                 .margin({ left: Dimens.GAP_SM })
@@ -273,19 +266,17 @@ export struct LoginSheet {
             .margin({ top: Dimens.GAP_SM })
 
           AppButton({
-            label: AppStrings.text(this.mode === AuthMode.Login ? TextId.SignIn : TextId.SignUp, this.language()),
+            label: AppStrings.text(this.mode === AuthMode.Login ? TextId.SignIn : TextId.SignUp),
             kind: ButtonKind.Primary,
             loading: this.loading,
             onTap: () => this.submit()
           })
 
           Row({ space: 4 }) {
-            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.NoAccount : TextId.HaveAccount,
-              this.language()))
+            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.NoAccount : TextId.HaveAccount))
               .fontSize(Dimens.FONT_SMALL)
               .fontColor(this.scheme().textTertiary)
-            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.SwitchToRegister : TextId.SwitchToLogin,
-              this.language()))
+            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.SwitchToRegister : TextId.SwitchToLogin))
               .fontSize(Dimens.FONT_SMALL)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.scheme().accent)
@@ -295,14 +286,14 @@ export struct LoginSheet {
           .justifyContent(FlexAlign.Center)
           .margin({ top: Dimens.GAP_LG })
 
-          Text(AppStrings.text(TextId.DemoHint, this.language()))
+          Text(AppStrings.text(TextId.DemoHint))
             .width('100%')
             .textAlign(TextAlign.Center)
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: Dimens.GAP_LG })
 
-          Text(AppStrings.text(TextId.Agreement, this.language()))
+          Text(AppStrings.text(TextId.Agreement))
             .width('100%')
             .textAlign(TextAlign.Center)
             .fontSize(Dimens.FONT_CAPTION)

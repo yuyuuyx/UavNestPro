@@ -3,7 +3,7 @@ import {
   formatDateTime,
   formatRelativeTime
 } from '../common/Formatters';
-import { AppStrings, Language, languageOf } from '../localization/AppStrings';
+import { AppStrings } from '../localization/AppStrings';
 import { TextId } from '../localization/TextId';
 import { AlertRecord, AlertState } from '../model/Alert';
 import { AlertLevelChip } from './AlertLevelChip';
@@ -14,7 +14,6 @@ import { Dimens } from '../theme/Dimens';
 @Component
 export struct AlertCard {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop alert: AlertRecord = new AlertRecord();
   @Prop nestName: string = '';
   @Prop nestDeviceId: string = '';
@@ -32,27 +31,41 @@ export struct AlertCard {
   onLongPress: () => void = () => {
   };
 
+  /** 长按已触发删除，松手后的点击需要被忽略，避免误触展开/多选。 */
+  private suppressClick: boolean = false;
+  private suppressTimer: number = -1;
+
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
-
   private valueText(): string {
     if (this.alert.binary) {
-      return AppStrings.text(TextId.AlertValueTriggered, this.language());
+      return AppStrings.text(TextId.AlertValueTriggered);
     }
     return this.alert.value.toString() + ' ' + this.alert.unit;
   }
 
   private thresholdText(): string {
     if (this.alert.binary) {
-      return AppStrings.text(TextId.AlertThresholdBinary, this.language());
+      return AppStrings.text(TextId.AlertThresholdBinary);
     }
-    return AppStrings.format(TextId.AlertThresholdUpper, this.language(),
+    return AppStrings.format(TextId.AlertThresholdUpper,
       this.alert.threshold.toString() + ' ' + this.alert.unit);
+  }
+
+  /**
+   * 长按后短暂屏蔽点击；重复长按时重置计时，避免误吞后续点击。
+   */
+  private suppressNextClick(): void {
+    this.suppressClick = true;
+    if (this.suppressTimer !== -1) {
+      clearTimeout(this.suppressTimer);
+    }
+    this.suppressTimer = setTimeout(() => {
+      this.suppressClick = false;
+      this.suppressTimer = -1;
+    }, 600);
   }
 
   build() {
@@ -75,7 +88,7 @@ export struct AlertCard {
             color: this.selected ? this.scheme().accent : this.scheme().textDisabled
           })
         }
-        Text(alertTypeText(this.alert.type, this.language()) + ' · ' + this.nestName)
+        Text(alertTypeText(this.alert.type) + ' · ' + this.nestName)
           .fontSize(Dimens.FONT_BODY)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.scheme().textPrimary)
@@ -88,15 +101,14 @@ export struct AlertCard {
       .alignItems(VerticalAlign.Center)
 
       Row({ space: Dimens.GAP_SM }) {
-        Text(formatDateTime(this.alert.time) + ' · ' + formatRelativeTime(this.alert.time, this.language()))
+        Text(formatDateTime(this.alert.time) + ' · ' + formatRelativeTime(this.alert.time))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
-        Text(AppStrings.text(this.alert.state === AlertState.Pending ? TextId.AlertPending : TextId.AlertDone,
-          this.language()))
+        Text(AppStrings.text(this.alert.state === AlertState.Pending ? TextId.AlertPending : TextId.AlertDone))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.alert.state === AlertState.Pending ? this.scheme().danger : this.scheme().success)
         if (!this.alert.read) {
-          Text(AppStrings.text(TextId.AlertUnread, this.language()))
+          Text(AppStrings.text(TextId.AlertUnread))
             .fontSize(Dimens.FONT_CAPTION)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.scheme().accent)
@@ -107,7 +119,7 @@ export struct AlertCard {
 
       if (this.expanded) {
         Column() {
-          Text(AppStrings.format(TextId.AlertDetailLine, this.language(), this.valueText(),
+          Text(AppStrings.format(TextId.AlertDetailLine, this.valueText(),
               this.thresholdText(), this.nestDeviceId))
             .width('100%')
             .fontSize(Dimens.FONT_SMALL)
@@ -117,11 +129,11 @@ export struct AlertCard {
 
           Row({ space: Dimens.GAP_SM }) {
             if (!this.alert.read) {
-              this.actionButton(AppStrings.text(TextId.AlertReadAction, this.language()), false,
+              this.actionButton(AppStrings.text(TextId.AlertReadAction), false,
                 () => this.onRead())
             }
             if (this.alert.state === AlertState.Pending) {
-              this.actionButton(AppStrings.text(TextId.AlertResolveAction, this.language()), true,
+              this.actionButton(AppStrings.text(TextId.AlertResolveAction), true,
                 () => this.onResolve())
             }
             Blank()
@@ -145,6 +157,10 @@ export struct AlertCard {
     })
     .opacity(this.alert.read ? 0.86 : 1)
     .onClick(() => {
+      // 长按已经弹出删除确认，松手后的点击不再触发展开/多选。
+      if (this.suppressClick) {
+        return;
+      }
       if (this.selectMode) {
         this.onToggleSelect();
       } else {
@@ -154,8 +170,15 @@ export struct AlertCard {
     .parallelGesture(LongPressGesture({ repeat: false, duration: 500 })
       .onAction(() => {
         if (!this.selectMode) {
+          this.suppressClick = true;
           this.onLongPress();
         }
+      })
+      .onActionEnd(() => {
+        this.suppressNextClick();
+      })
+      .onActionCancel(() => {
+        this.suppressNextClick();
       }))
   }
 

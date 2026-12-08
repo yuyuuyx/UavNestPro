@@ -1,6 +1,5 @@
 import { AlertLevel } from '../model/Alert';
 import { alertLevelText } from '../common/Formatters';
-import { Language, languageOf } from '../localization/AppStrings';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../theme/AppTheme';
 import { alertLevelStyleOf } from '../theme/StatusStyles';
 import { Dimens } from '../theme/Dimens';
@@ -9,19 +8,14 @@ import { Dimens } from '../theme/Dimens';
 @Component
 export struct AlertLevelChip {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop level: AlertLevel = AlertLevel.Info;
 
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
-
   build() {
-    Text(alertLevelText(this.level, this.language()))
+    Text(alertLevelText(this.level))
       .fontSize(Dimens.FONT_CAPTION)
       .fontWeight(FontWeight.Medium)
       .fontColor(alertLevelStyleOf(this.level, this.scheme()).foreground)

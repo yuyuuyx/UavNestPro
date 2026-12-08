@@ -1,4 +1,4 @@
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { AlertRecord } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
@@ -24,7 +24,6 @@ enum MainTab {
 @Component
 export struct MainShell {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop @Watch('onSignedInChanged') signedIn: boolean = false;
   @Prop username: string = '';
   @Prop displayName: string = '';
@@ -59,8 +58,6 @@ export struct MainShell {
   onThemeChange: (dark: boolean) => void = () => {
   };
   onFollowSystemChange: (enabled: boolean) => void = () => {
-  };
-  onToggleLanguage: () => void = () => {
   };
   onAbout: () => void = () => {
   };
@@ -98,10 +95,6 @@ export struct MainShell {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
-
   private canConfigure(): boolean {
     return this.role === UserRole.Admin;
   }
@@ -118,28 +111,28 @@ export struct MainShell {
 
   private title(): string {
     if (this.activeTab === MainTab.Map) {
-      return AppStrings.text(TextId.TitleMap, this.language());
+      return AppStrings.text(TextId.TitleMap);
     }
     if (this.activeTab === MainTab.Alerts) {
-      return AppStrings.text(TextId.TitleAlerts, this.language());
+      return AppStrings.text(TextId.TitleAlerts);
     }
     if (this.activeTab === MainTab.Profile) {
-      return AppStrings.text(TextId.TitleProfile, this.language());
+      return AppStrings.text(TextId.TitleProfile);
     }
-    return AppStrings.text(TextId.TitleHome, this.language());
+    return AppStrings.text(TextId.TitleHome);
   }
 
   private subtitle(): string {
     if (this.activeTab === MainTab.Map) {
-      return AppStrings.text(TextId.SubtitleMap, this.language());
+      return AppStrings.text(TextId.SubtitleMap);
     }
     if (this.activeTab === MainTab.Alerts) {
-      return AppStrings.text(TextId.SubtitleAlerts, this.language());
+      return AppStrings.text(TextId.SubtitleAlerts);
     }
     if (this.activeTab === MainTab.Profile) {
-      return AppStrings.text(this.signedIn ? TextId.SubtitleProfile : TextId.SubtitleProfileGuest, this.language());
+      return AppStrings.text(this.signedIn ? TextId.SubtitleProfile : TextId.SubtitleProfileGuest);
     }
-    return AppStrings.text(TextId.SubtitleHome, this.language());
+    return AppStrings.text(TextId.SubtitleHome);
   }
 
   private isSelected(itemId: string): boolean {
@@ -179,22 +172,22 @@ export struct MainShell {
 
   private confirmDeleteSelected(): void {
     if (this.selectedIds.length === 0) {
-      this.onToast(AppStrings.text(TextId.SelectNothing, this.language()));
+      this.onToast(AppStrings.text(TextId.SelectNothing));
       return;
     }
     const count: string = this.selectedIds.length.toString();
     this.getUIContext().showAlertDialog({
       title: AppStrings.text(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteAlertTitle :
-        TextId.SelectDeleteNestTitle, this.language()),
+        TextId.SelectDeleteNestTitle),
       message: AppStrings.format(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteAlertMessage :
-        TextId.SelectDeleteNestMessage, this.language(), count),
+        TextId.SelectDeleteNestMessage, count),
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel, this.language()),
+        value: AppStrings.text(TextId.Cancel),
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.SelectDelete, this.language()),
+        value: AppStrings.text(TextId.SelectDelete),
         fontColor: this.scheme().danger,
         action: () => this.deleteSelected()
       }
@@ -213,22 +206,22 @@ export struct MainShell {
 
   private confirmDeleteOne(itemId: string): void {
     if (!this.canConfigure()) {
-      this.onToast(AppStrings.format(TextId.ToastNoPermission, this.language(),
-        AppStrings.text(TextId.MenuSelectDelete, this.language())));
+      this.onToast(AppStrings.format(TextId.ToastNoPermission,
+        AppStrings.text(TextId.MenuSelectDelete)));
       return;
     }
     this.getUIContext().showAlertDialog({
       title: AppStrings.text(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteAlertTitle :
-        TextId.SelectDeleteNestTitle, this.language()),
+        TextId.SelectDeleteNestTitle),
       message: AppStrings.text(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteOneAlert :
-        TextId.SelectDeleteOneNest, this.language()),
+        TextId.SelectDeleteOneNest),
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel, this.language()),
+        value: AppStrings.text(TextId.Cancel),
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.SelectDelete, this.language()),
+        value: AppStrings.text(TextId.SelectDelete),
         fontColor: this.scheme().danger,
         action: () => {
           if (this.activeTab === MainTab.Alerts) {
@@ -256,7 +249,7 @@ export struct MainShell {
   headerActions() {
     if (this.selectMode) {
       Row({ space: Dimens.GAP_SM }) {
-        Text(AppStrings.text(TextId.SelectCancel, this.language()))
+        Text(AppStrings.text(TextId.SelectCancel))
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().textSecondary)
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
@@ -342,11 +335,11 @@ export struct MainShell {
       .borderRadius(36)
       .backgroundColor(this.scheme().accentSoft)
 
-      Text(AppStrings.text(TextId.LockedTitle, this.language()))
+      Text(AppStrings.text(TextId.LockedTitle))
         .fontSize(15)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.scheme().textPrimary)
-      Text(AppStrings.text(TextId.LockedDescription, this.language()))
+      Text(AppStrings.text(TextId.LockedDescription))
         .fontSize(Dimens.FONT_SMALL)
         .fontColor(this.scheme().textTertiary)
         .textAlign(TextAlign.Center)
@@ -354,7 +347,7 @@ export struct MainShell {
 
       Column() {
         AppButton({
-          label: AppStrings.text(TextId.LockedSignIn, this.language()),
+          label: AppStrings.text(TextId.LockedSignIn),
           kind: ButtonKind.Primary,
           onTap: () => this.onSignIn()
         })
@@ -404,29 +397,29 @@ export struct MainShell {
           .margin({ top: 8, bottom: Dimens.GAP_SM })
 
         if (this.activeTab === MainTab.Alerts) {
-          this.menuRow($r('sys.symbol.checkmark_circle'), AppStrings.text(TextId.MenuMarkAllRead, this.language()),
+          this.menuRow($r('sys.symbol.checkmark_circle'), AppStrings.text(TextId.MenuMarkAllRead),
             false, () => this.markAllRead())
           if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.trash'), AppStrings.text(TextId.MenuSelectDelete, this.language()),
+            this.menuRow($r('sys.symbol.trash'), AppStrings.text(TextId.MenuSelectDelete),
               true, () => this.enterSelectMode())
           }
         } else {
           if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.plus'), AppStrings.text(TextId.MenuAddNest, this.language()),
+            this.menuRow($r('sys.symbol.plus'), AppStrings.text(TextId.MenuAddNest),
               false, () => {
                 this.menuVisible = false;
                 this.onAddNest();
               })
           }
-          this.menuRow($r('sys.symbol.magnifyingglass'), AppStrings.text(TextId.MenuSearchNest, this.language()),
+          this.menuRow($r('sys.symbol.magnifyingglass'), AppStrings.text(TextId.MenuSearchNest),
             false, () => this.openSearch())
           if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.trash'), AppStrings.text(TextId.MenuSelectDelete, this.language()),
+            this.menuRow($r('sys.symbol.trash'), AppStrings.text(TextId.MenuSelectDelete),
               true, () => this.enterSelectMode())
           }
         }
 
-        Text(AppStrings.text(TextId.MenuCancel, this.language()))
+        Text(AppStrings.text(TextId.MenuCancel))
           .width('100%')
           .height(52)
           .textAlign(TextAlign.Center)
@@ -486,10 +479,10 @@ export struct MainShell {
   @Builder
   dock() {
     Row({ space: 2 }) {
-      this.dockItem(MainTab.Home, AppStrings.text(TextId.TabHome, this.language()), $r('sys.symbol.house'))
-      this.dockItem(MainTab.Map, AppStrings.text(TextId.TabMap, this.language()), $r('sys.symbol.map'))
-      this.dockItem(MainTab.Alerts, AppStrings.text(TextId.TabAlerts, this.language()), $r('sys.symbol.bell'))
-      this.dockItem(MainTab.Profile, AppStrings.text(TextId.TabProfile, this.language()),
+      this.dockItem(MainTab.Home, AppStrings.text(TextId.TabHome), $r('sys.symbol.house'))
+      this.dockItem(MainTab.Map, AppStrings.text(TextId.TabMap), $r('sys.symbol.map'))
+      this.dockItem(MainTab.Alerts, AppStrings.text(TextId.TabAlerts), $r('sys.symbol.bell'))
+      this.dockItem(MainTab.Profile, AppStrings.text(TextId.TabProfile),
         $r('sys.symbol.person_2'))
     }
     .padding({ left: 8, right: 8, top: 6, bottom: 6 })
@@ -526,6 +519,8 @@ export struct MainShell {
     } else if (this.activeTab === MainTab.Map) {
       MapTab({
         nests: this.nests,
+        topInset: this.topInset,
+        bottomInset: this.bottomInset,
         onOpenDetail: (nestId: string) => this.onOpenDetail(nestId),
         onToast: (message: string) => this.onToast(message)
       })
@@ -557,7 +552,6 @@ export struct MainShell {
         onNotificationsChange: (enabled: boolean) => this.onNotificationsChange(enabled),
         onThemeChange: (dark: boolean) => this.onThemeChange(dark),
         onFollowSystemChange: (enabled: boolean) => this.onFollowSystemChange(enabled),
-        onToggleLanguage: () => this.onToggleLanguage(),
         onAbout: () => this.onAbout(),
         onToast: (message: string) => this.onToast(message)
       })

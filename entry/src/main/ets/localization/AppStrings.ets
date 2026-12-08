@@ -1,21 +1,5 @@
 import { TextId } from './TextId';
 
-/** 界面语言。 */
-export enum Language {
-  Chinese = 'zh',
-  English = 'en'
-}
-
-/**
- * 将持久化字符串还原为语言枚举。
- *
- * @param raw 原始字符串
- * @returns 界面语言
- */
-export function languageOf(raw: string): Language {
-  return raw === Language.English ? Language.English : Language.Chinese;
-}
-
 function buildTable(pairs: string[]): Map<string, string> {
   const table: Map<string, string> = new Map<string, string>();
   for (let index: number = 0; index + 1 < pairs.length; index += 2) {
@@ -35,7 +19,6 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.Add, '添加',
   TextId.Ok, '知道了',
 
-  TextId.LanguageValue, '中文 / EN',
 
   TextId.LoginTitle, '登录',
   TextId.LoginSubtitle, '登录后即可管理机巢与接收告警',
@@ -143,7 +126,12 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
 
   TextId.MapViewDetail, '查看详情',
   TextId.MapNearby, '附近机巢',
-  TextId.MapNote, '当前为内置示意地图（未接入高德 SDK），标记按经纬度排布。',
+  TextId.MapNote, '未配置高德 Key，当前为内置示意地图，标记按经纬度排布。',
+  TextId.MapAmapNote, '底图由高德地图提供 · 机巢按经纬度实时打点',
+  TextId.MapLoading, '高德地图加载中…',
+  TextId.MapLocateDenied, '未获得定位权限，请在系统设置中允许本应用使用定位',
+  TextId.MapLocateFailed, '定位失败，请检查系统定位服务是否开启',
+  TextId.MapLocateUnavailable, '未配置高德 Key，暂时无法定位',
   TextId.MapRecenter, '已回到示意地图中心',
   TextId.MapZoomIn, '示意地图：放大请配置高德 Key',
   TextId.MapZoomOut, '示意地图：缩小请配置高德 Key',
@@ -169,7 +157,6 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.ProfileNotifications, '告警通知',
   TextId.ProfileDarkMode, '深色模式',
   TextId.ProfileFollowSystem, '跟随系统',
-  TextId.ProfileLanguage, '界面语言',
   TextId.ProfileAuditLogs, '后台日志',
   TextId.ProfileUsers, '用户管理',
   TextId.ProfileMqtt, '消息服务',
@@ -199,6 +186,9 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.DetailFailed, '指令下发失败，请稍后重试',
   TextId.DetailAutoConfirmTitle, '切换为手动模式',
   TextId.DetailAutoConfirmMessage, '当前为 AUTO 模式，手动下发指令将切换为 MANUAL，是否继续？',
+  TextId.DetailEmergencyConfirmTitle, '确认执行急停？',
+  TextId.DetailEmergencyConfirmMessage, '急停会立即中断机巢当前动作，请确认现场安全后再执行。',
+  TextId.DetailEmergencyConfirmAction, '确认急停',
   TextId.ToastNoPermission, '无权访问{0}，该功能仅管理员可用',
   TextId.SessionExpired, '登录已过期，请重新登录',
   TextId.SystemActor, '系统',
@@ -308,330 +298,34 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.CommandEmergencyStop, '急停'
 ]);
 
-const ENGLISH_TABLE: Map<string, string> = buildTable([
-  TextId.AppName, 'UAV Nest Control System',
-  TextId.AppSubtitle, 'Environment Monitoring · Remote Control',
-  TextId.AppVersion, 'Version',
-  TextId.Confirm, 'OK',
-  TextId.Cancel, 'Cancel',
-  TextId.Save, 'Save',
-  TextId.Search, 'Search',
-  TextId.Add, 'Add',
-  TextId.Ok, 'Got it',
-
-  TextId.LanguageValue, '中文 / EN',
-
-  TextId.LoginTitle, 'Sign in',
-  TextId.LoginSubtitle, 'Sign in to manage nests and receive alerts',
-  TextId.RegisterTitle, 'Create account',
-  TextId.RegisterSubtitle, 'Create a standard user account and join the platform',
-  TextId.Account, 'Account',
-  TextId.Password, 'Password',
-  TextId.ConfirmPassword, 'Confirm password',
-  TextId.AccountPlaceholder, 'Enter your account',
-  TextId.PasswordPlaceholder, 'Enter your password',
-  TextId.RegisterPasswordPlaceholder, 'Password (6-32 chars, no spaces)',
-  TextId.ConfirmPasswordPlaceholder, 'Re-enter the password',
-  TextId.RememberMe, 'Remember me',
-  TextId.SignIn, 'SIGN IN',
-  TextId.SignUp, 'SIGN UP',
-  TextId.SwitchToRegister, 'Sign up now',
-  TextId.SwitchToLogin, 'Back to sign in',
-  TextId.NoAccount, 'No account yet?',
-  TextId.HaveAccount, 'Already have an account?',
-  TextId.Agreement, 'By signing in you agree to the Terms of Service and Privacy Policy',
-  TextId.DemoHint, 'Demo accounts: admin / 123456 · user / 123456',
-  TextId.RegisterSuccess, 'Registration complete. Sign in with your new account.',
-  TextId.WelcomeBack, 'Welcome back, {0}',
-  TextId.LockedMessage, 'Too many failed attempts. Try again in {0} seconds.',
-  TextId.AttemptsLeft, 'Incorrect account or password. {0} attempt(s) left.',
-
-  TextId.ValidationUsernameEmpty, 'Please enter a username',
-  TextId.ValidationUsernameLength, 'Username must be 3-20 characters',
-  TextId.ValidationUsernameFormat, 'Only letters, digits and underscores are allowed',
-  TextId.ValidationPasswordEmpty, 'Please enter a password',
-  TextId.ValidationPasswordShort, 'Password must be at least 6 characters',
-  TextId.ValidationPasswordLong, 'Password must be no more than 32 characters',
-  TextId.ValidationPasswordSpace, 'Password cannot contain spaces',
-  TextId.ValidationConfirmationEmpty, 'Please re-enter the password',
-  TextId.ValidationConfirmationMismatch, 'Passwords do not match',
-
-  TextId.AuthUserNotFound, 'Account not found. Check the username or sign up.',
-  TextId.AuthWrongPassword, 'Incorrect account or password. Try again.',
-  TextId.AuthUsernameTaken, 'Username is already taken',
-
-  TextId.TabHome, 'Home',
-  TextId.TabMap, 'Map',
-  TextId.TabAlerts, 'Alerts',
-  TextId.TabProfile, 'Profile',
-  TextId.TitleHome, 'UAV Nests',
-  TextId.SubtitleHome, 'MQTT connected',
-  TextId.TitleMap, 'Nest Map',
-  TextId.SubtitleMap, 'Distribution · Live location',
-  TextId.TitleAlerts, 'Alert Center',
-  TextId.SubtitleAlerts, 'Event subscription · Timeline',
-  TextId.TitleProfile, 'Profile',
-  TextId.SubtitleProfile, 'Account and settings',
-  TextId.SubtitleProfileGuest, 'Signed out · Tap to sign in',
-  TextId.MqttConnected, 'MQTT connected',
-
-  TextId.MenuAddNest, 'Add nest',
-  TextId.MenuSearchNest, 'Search nests',
-  TextId.MenuSelectDelete, 'Select and delete',
-  TextId.MenuMarkAllRead, 'Mark all as read',
-  TextId.MenuCancel, 'Cancel',
-  TextId.SelectCancel, 'Cancel',
-  TextId.SelectDeleteNestTitle, 'Delete nests',
-  TextId.SelectDeleteNestMessage, 'Delete the {0} selected nest(s)? This cannot be undone.',
-  TextId.SelectDeleteAlertTitle, 'Delete alerts',
-  TextId.SelectDeleteAlertMessage, 'Delete the {0} selected alert(s)? This cannot be undone.',
-  TextId.SelectDeleteOneNest, 'Delete this nest? This cannot be undone.',
-  TextId.SelectDeleteOneAlert, 'Delete this alert?',
-  TextId.SelectDelete, 'Delete',
-  TextId.SelectNothing, 'Select at least one item first',
-
-  TextId.LockedTitle, 'Sign in to view nest data',
-  TextId.LockedDescription, 'Monitoring, alerts and remote control require sign-in',
-  TextId.LockedSignIn, 'Sign in now',
-
-  TextId.HomeFilterAll, 'All',
-  TextId.HomeFilterOnline, 'Online',
-  TextId.HomeFilterAlarm, 'Alarm',
-  TextId.HomeFilterCharging, 'Charging',
-  TextId.MetricTotal, 'Total nests',
-  TextId.MetricOnline, 'Online',
-  TextId.MetricAlarm, 'Alarming',
-  TextId.MetricCharging, 'Charging',
-  TextId.MetricOffline, 'Offline',
-  TextId.MetricAverageTemperature, 'Avg. temperature',
-  TextId.MetricAverageHumidity, 'Avg. humidity',
-  TextId.MetricPendingAlerts, 'Pending alerts',
-  TextId.ActionSelfCheck, 'Self-check',
-  TextId.ActionRefresh, 'Refresh',
-  TextId.SectionNests, 'Nests',
-  TextId.SectionSearchResults, 'Search results',
-  TextId.NestsCount, '{0} total',
-  TextId.HomeEmpty, 'No nests match the filter',
-  TextId.HomeEmptySearch, 'No matching nests found',
-  TextId.CardUpdated, 'Updated {0}',
-  TextId.CardLidMode, 'Lid {0} · {1} mode',
-  TextId.HomeFooterHint, 'Long-press to delete · Tap to view details',
-  TextId.HomeFooterSelect, 'Tap a card to select, then delete with the trash button',
-  TextId.ToastSelfCheck, 'Self-check done: {0} device(s), {1} alarm(s)',
-  TextId.ToastSynced, 'Data synchronized',
-  TextId.ToastNestsDeleted, '{0} nest(s) deleted',
-
-  TextId.ToastAllRead, 'All alerts marked as read',
-  TextId.ToastNoUnread, 'No unread alerts',
-  TextId.ToastAlertsDeleted, '{0} alert(s) deleted',
-
-  TextId.MapViewDetail, 'View details',
-  TextId.MapNearby, 'Nearby nests',
-  TextId.MapNote, 'Built-in schematic map (AMap SDK not integrated). Markers are positioned by coordinates.',
-  TextId.MapRecenter, 'Centered on the schematic map',
-  TextId.MapZoomIn, 'Schematic map: configure an AMap key to zoom in',
-  TextId.MapZoomOut, 'Schematic map: configure an AMap key to zoom out',
-  TextId.MapLegendOnline, 'Online',
-  TextId.MapLegendAlarm, 'Alarm',
-  TextId.MapLegendCharging, 'Charging',
-  TextId.MapLegendOffline, 'Offline',
-
-  TextId.AlertsFilterAll, 'All',
-  TextId.AlertsFilterPending, 'Pending',
-  TextId.AlertsFilterDone, 'Resolved',
-  TextId.AlertsEmpty, 'No alerts',
-  TextId.AlertPending, 'Pending',
-  TextId.AlertDone, 'Resolved',
-  TextId.AlertUnread, 'Unread',
-  TextId.AlertReadAction, 'Mark as read',
-  TextId.AlertResolveAction, 'Mark as resolved',
-  TextId.AlertDetailLine, 'Value {0} · Threshold {1} · Device {2}',
-
-  TextId.ProfileStatNests, 'My nests',
-  TextId.ProfileStatOnline, 'Online',
-  TextId.ProfileStatPending, 'Pending alerts',
-  TextId.ProfileNotifications, 'Alert notifications',
-  TextId.ProfileDarkMode, 'Dark mode',
-  TextId.ProfileFollowSystem, 'Follow system',
-  TextId.ProfileLanguage, 'Language',
-  TextId.ProfileAuditLogs, 'Audit logs',
-  TextId.ProfileUsers, 'User management',
-  TextId.ProfileMqtt, 'Message service',
-  TextId.ProfileAbout, 'About this app',
-  TextId.ProfileSignOut, 'Sign out',
-  TextId.ProfileSearchPlaceholder, 'Search settings',
-  TextId.ProfileAboutTitle, 'About',
-  TextId.ProfileAboutMessage,
-    'UAV Nest Control System\nVersion: v2.0.0\nBuilt with ArkTS / ArkUI · HarmonyOS',
-  TextId.ToastAccountManaged, 'Account information is maintained by an administrator',
-  TextId.ToastMqttOk, 'MQTT connection is healthy',
-
-  TextId.DetailAddress, 'Address',
-  TextId.DetailDeviceId, 'Device ID',
-  TextId.DetailMode, 'Work mode',
-  TextId.DetailUpdated, 'Updated',
-  TextId.DetailSensorTemperature, 'Temperature',
-  TextId.DetailSensorHumidity, 'Humidity',
-  TextId.DetailSensorIlluminance, 'Illuminance',
-  TextId.DetailSensorLid, 'Lid',
-  TextId.DetailSensorCharging, 'Charging',
-  TextId.DetailSensorCoordinates, 'Coordinates',
-  TextId.DetailControl, 'Remote control',
-  TextId.DetailNote, 'Commands are delivered over MQTT; status refreshes after the device acknowledges.',
-  TextId.DetailPending, 'Sending command (request ID: {0})…',
-  TextId.DetailSuccess, 'Command executed · Device acknowledged',
-  TextId.DetailFailed, 'Failed to deliver the command. Try again later.',
-  TextId.DetailAutoConfirmTitle, 'Switch to manual mode',
-  TextId.DetailAutoConfirmMessage,
-    'The nest is in AUTO mode. Sending a manual command will switch it to MANUAL. ' +
-      'Continue?',
-  TextId.ToastNoPermission, 'No access to {0}. Administrator only.',
-  TextId.SessionExpired, 'Session expired. Please sign in again.',
-  TextId.SystemActor, 'System',
-  TextId.ToastSignedOut, 'Signed out',
-
-  TextId.LogsTitle, 'Audit logs',
-  TextId.LogsCount, '{0} record(s)',
-  TextId.LogsClear, 'Clear',
-  TextId.LogsEmpty, 'No log records',
-  TextId.LogsFooter, 'Logs are stored in local application data.',
-  TextId.LogsClearConfirmTitle, 'Clear logs',
-  TextId.LogsClearConfirmMessage, 'Clear all log records?',
-  TextId.ToastLogsCleared, 'Logs cleared',
-  TextId.LogActionSystemStarted, 'System started',
-  TextId.LogActionLoginFailed, 'Sign-in failed',
-  TextId.LogActionLoginSucceeded, 'Sign-in succeeded',
-  TextId.LogActionRegistered, 'User registered',
-  TextId.LogActionAccountUpdated, 'Account updated',
-  TextId.LogActionSignedOut, 'Signed out',
-  TextId.LogActionLogsCleared, 'Logs cleared',
-  TextId.LogActionNestAdded, 'Nest added',
-  TextId.LogActionNestDeleted, 'Nests deleted',
-  TextId.LogActionAlertsDeleted, 'Alerts deleted',
-  TextId.LogActionAlertRead, 'Alert read',
-  TextId.LogActionAlertHandled, 'Alert resolved',
-  TextId.LogActionAlertsAllRead, 'All alerts read',
-  TextId.LogActionSelfCheck, 'Self-check',
-  TextId.LogActionCommandExecuted, 'Remote control',
-  TextId.LogDetailSystemStarted, 'Audit log is ready',
-  TextId.LogDetailLoginNotFound, 'Account {0} was not found',
-  TextId.LogDetailLoginWrongPassword, 'Wrong password for {0}',
-  TextId.LogDetailLoginLocked, 'Account {0} locked after repeated failures',
-  TextId.LogDetailLoginSucceeded, '{0} signed in ({1})',
-  TextId.LogDetailRegistered, 'New user {0} registered',
-  TextId.LogDetailAccountUpdated, 'Account {0} updated ({1})',
-  TextId.LogDetailSignedOut, 'User {0} signed out',
-  TextId.LogDetailLogsCleared, 'Administrator cleared audit logs',
-  TextId.LogDetailNestAdded, 'Nest {0} ({1}) added',
-  TextId.LogDetailNestDeleted, '{0} nest(s) deleted',
-  TextId.LogDetailAlertsDeleted, '{0} alert(s) deleted',
-  TextId.LogDetailAlertRead, '{0} · {1} marked as read',
-  TextId.LogDetailAlertHandled, '{0} · {1} resolved',
-  TextId.LogDetailAlertsAllRead, 'All alerts marked as read ({0})',
-  TextId.LogDetailSelfCheck, 'Checked {0} device(s), {1} alarm(s)',
-  TextId.LogDetailCommandExecuted, '{0} executed {1}',
-  TextId.LogChangeUsername, 'username',
-  TextId.LogChangePassword, 'password',
-  TextId.LogChangeNone, 'no changes',
-
-  TextId.UsersTitle, 'User management',
-  TextId.UsersCount, '{0} account(s)',
-  TextId.UsersEmpty, 'No accounts',
-  TextId.UsersFooter, 'Demo data is stored locally; production should use server-side auth and password hashing.',
-  TextId.UsersEdit, 'Edit',
-  TextId.UsersPasswordHidden, 'Password hidden',
-  TextId.UsersEditTitle, 'Edit account',
-  TextId.UsersEditHint, 'Editing: {0} ({1})',
-  TextId.ToastAccountSaved, 'Account updated',
-
-  TextId.AddNestTitle, 'Add nest',
-  TextId.AddNestSubtitle, 'Enter the device name, ID and GPS coordinates',
-  TextId.AddNestName, 'Nest name',
-  TextId.AddNestNamePlaceholder, 'e.g. UAV Nest-06',
-  TextId.AddNestDeviceId, 'Device ID',
-  TextId.AddNestDeviceIdPlaceholder, 'e.g. DN-2026-06',
-  TextId.AddNestCoordinates, 'Longitude / Latitude',
-  TextId.AddNestLongitude, 'Longitude',
-  TextId.AddNestLatitude, 'Latitude',
-  TextId.AddNestAction, 'Add',
-  TextId.AddNestErrorName, 'Please enter a nest name',
-  TextId.AddNestErrorDeviceId, 'Please enter a device ID',
-  TextId.AddNestErrorCoordinate, 'Enter valid coordinates (e.g. 108.94 / 34.34)',
-  TextId.ToastNestAdded, 'Nest added. Waiting for the device to come online.',
-
-  TextId.TimeJustNow, 'just now',
-  TextId.TimeMinutesAgo, '{0} min ago',
-  TextId.TimeHoursAgo, '{0} h ago',
-
-  TextId.AlertTypeTemperature, 'Temperature',
-  TextId.AlertTypeSmoke, 'Smoke alarm',
-  TextId.AlertTypeWater, 'Water leak',
-  TextId.AlertTypeTilt, 'Tilt anomaly',
-  TextId.AlertTypeIntrusion, 'Intrusion',
-  TextId.AlertTypeLidTimeout, 'Lid timeout',
-  TextId.AlertValueTriggered, 'Triggered',
-  TextId.AlertThresholdBinary, 'Binary sensor',
-  TextId.AlertThresholdUpper, 'Upper limit {0}',
-  TextId.StatusOnline, 'Online',
-  TextId.StatusAlarm, 'Alarm',
-  TextId.StatusCharging, 'Charging',
-  TextId.StatusOffline, 'Offline',
-  TextId.LevelCritical, 'Critical',
-  TextId.LevelWarning, 'Warning',
-  TextId.LevelInfo, 'Info',
-  TextId.LidOpen, 'Open',
-  TextId.LidClosed, 'Closed',
-  TextId.ChargingIdle, 'Idle',
-  TextId.ChargingActive, 'Charging',
-  TextId.ModeAuto, 'Automatic',
-  TextId.ModeManual, 'Manual',
-  TextId.RoleAdmin, 'Administrator',
-  TextId.RoleUser, 'Standard user',
-  TextId.CommandOpenLid, 'Open lid',
-  TextId.CommandCloseLid, 'Close lid',
-  TextId.CommandStartCharging, 'Start charging',
-  TextId.CommandStopCharging, 'Stop charging',
-  TextId.CommandEmergencyStop, 'Emergency stop'
-]);
-
 /**
  * 应用内文案表。
  *
- * 支持运行时中英文切换，不依赖页面重建；系统级名称仍由 resources 提供。
+ * 界面文案统一从这里取，缺失时回落到标识本身；系统级名称仍由 resources 提供。
  */
 export class AppStrings {
-  private static tableOf(language: Language): Map<string, string> {
-    return language === Language.English ? ENGLISH_TABLE : CHINESE_TABLE;
-  }
-
   /**
    * 取文案。
    *
    * @param id 文案标识
-   * @param language 目标语言
-   * @returns 对应文案；缺失时回落到中文，再回落到标识本身
+   * @returns 对应文案
    */
-  static text(id: TextId, language: Language): string {
-    const value: string | undefined = AppStrings.tableOf(language).get(id);
-    if (value !== undefined) {
-      return value;
-    }
-    const fallback: string | undefined = CHINESE_TABLE.get(id);
-    return fallback === undefined ? id : fallback;
+  static text(id: TextId): string {
+    const value: string | undefined = CHINESE_TABLE.get(id);
+    return value === undefined ? id : value;
   }
 
   /**
-   * 取带占位符的文案并替换 {0}、{1}。
+   * 取带占位符的文案并替换 {0}、{1}、{2}。
    *
    * @param id 文案标识
-   * @param language 目标语言
    * @param first 第一个占位符
    * @param second 第二个占位符
+   * @param third 第三个占位符
    * @returns 替换后的文案
    */
-  static format(id: TextId, language: Language, first: string = '', second: string = '',
-    third: string = ''): string {
-    return AppStrings.text(id, language)
+  static format(id: TextId, first: string = '', second: string = '', third: string = ''): string {
+    return AppStrings.text(id)
       .split('{0}').join(first)
       .split('{1}').join(second)
       .split('{2}').join(third);

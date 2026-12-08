@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "UAV Nest Control"
+    },
+    {
+      "name": "location_reason",
+      "value": "Locate your current position on the nest map"
     }
   ]
 }

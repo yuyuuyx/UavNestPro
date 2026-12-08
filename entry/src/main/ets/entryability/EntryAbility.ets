@@ -1,6 +1,9 @@
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { emitter } from '@kit.BasicServicesKit';
 import { window } from '@kit.ArkUI';
+import { MapsInitializer } from '@amap/amap_lbs_map3d';
+import { AMapPrivacyAgreeStatus, AMapPrivacyInfoStatus, AMapPrivacyShowStatus } from '@amap/amap_lbs_common';
+import { AmapConfig } from '../common/AmapConfig';
 import { AppConstants } from '../common/AppConstants';
 import { Logger } from '../common/Logger';
 import { WindowStyler } from '../common/WindowStyler';
@@ -59,8 +62,33 @@ export default class EntryAbility extends UIAbility {
     } catch (error) {
       Logger.error('Failed to initialize repository', error);
     }
+    this.prepareAmap();
     this.followSystemColorMode(repository);
     this.loadIndex(windowStage, repository.getThemeMode());
+  }
+
+  /**
+   * 初始化高德地图 SDK。
+   *
+   * Key 为空时直接跳过，地图页回退到内置示意地图，不会加载任何高德资源。
+   * 高德要求隐私合规接口必须在 MapViewManager 实例化（地图页首次渲染）之前调用；
+   * 当前版本未实现独立的隐私弹窗，配置 Key 即视为已同意高德隐私政策，
+   * 正式产品必须先弹出隐私弹窗、取得用户同意后再调用 updatePrivacyAgree。
+   */
+  private prepareAmap(): void {
+    if (!AmapConfig.isConfigured()) {
+      Logger.info('AMap key is absent, the map falls back to the schematic view.');
+      return;
+    }
+    try {
+      MapsInitializer.updatePrivacyShow(AMapPrivacyShowStatus.DidShow, AMapPrivacyInfoStatus.DidContain, this.context);
+      MapsInitializer.updatePrivacyAgree(AMapPrivacyAgreeStatus.DidAgree, this.context);
+      MapsInitializer.setApiKey(AmapConfig.API_KEY);
+      MapsInitializer.initialize(this.context);
+      Logger.info('AMap SDK initialized: ' + MapsInitializer.getVersion());
+    } catch (error) {
+      Logger.error('Failed to initialize AMap SDK', error);
+    }
   }
 
   private followSystemColorMode(repository: AppRepository): void {

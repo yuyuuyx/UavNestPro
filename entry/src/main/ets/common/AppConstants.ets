@@ -15,7 +15,6 @@ export class AppConstants {
   static readonly KEY_ALERTS: string = 'alerts';
   static readonly KEY_THEME: string = 'theme';
   static readonly KEY_THEME_MANUAL: string = 'themeManual';
-  static readonly KEY_LANGUAGE: string = 'language';
   static readonly KEY_NOTIFICATIONS: string = 'notifications';
   static readonly KEY_FAILED_ATTEMPTS: string = 'failedAttempts';
   static readonly KEY_LOCK_UNTIL: string = 'lockUntil';

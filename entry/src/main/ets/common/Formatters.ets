@@ -1,4 +1,4 @@
-import { AppStrings, Language } from '../localization/AppStrings';
+import { AppStrings } from '../localization/AppStrings';
 import { TextId } from '../localization/TextId';
 import { AlertLevel, AlertType } from '../model/Alert';
 import { ChargingState, LidState, NestStatus, WorkMode } from '../model/Nest';
@@ -27,22 +27,21 @@ export function formatDateTime(timestamp: number): string {
  * 格式化相对时间。
  *
  * @param timestamp 毫秒时间戳
- * @param language 界面语言
  * @returns 刚刚 / N 分钟前 / N 小时前 / 具体时间
  */
-export function formatRelativeTime(timestamp: number, language: Language): string {
+export function formatRelativeTime(timestamp: number): string {
   if (timestamp <= 0) {
     return '--';
   }
   const difference: number = Date.now() - timestamp;
   if (difference < 60000) {
-    return AppStrings.text(TextId.TimeJustNow, language);
+    return AppStrings.text(TextId.TimeJustNow);
   }
   if (difference < 3600000) {
-    return AppStrings.format(TextId.TimeMinutesAgo, language, Math.floor(difference / 60000).toString());
+    return AppStrings.format(TextId.TimeMinutesAgo, Math.floor(difference / 60000).toString());
   }
   if (difference < 86400000) {
-    return AppStrings.format(TextId.TimeHoursAgo, language, Math.floor(difference / 3600000).toString());
+    return AppStrings.format(TextId.TimeHoursAgo, Math.floor(difference / 3600000).toString());
   }
   return formatDateTime(timestamp);
 }
@@ -72,131 +71,133 @@ export function formatCoordinate(value: number): string {
 }
 
 /**
+ * 格式化电量。
+ *
+ * @param battery 电量百分比，null 表示未上报
+ * @returns 例如 68%
+ */
+export function formatBattery(battery: number | null): string {
+  return battery === null ? '--' : Math.round(battery).toString() + '%';
+}
+
+/**
  * 机巢状态文案。
  *
  * @param status 状态
- * @param language 语言
  * @returns 文案
  */
-export function statusText(status: NestStatus, language: Language): string {
+export function statusText(status: NestStatus): string {
   if (status === NestStatus.Online) {
-    return AppStrings.text(TextId.StatusOnline, language);
+    return AppStrings.text(TextId.StatusOnline);
   }
   if (status === NestStatus.Alarm) {
-    return AppStrings.text(TextId.StatusAlarm, language);
+    return AppStrings.text(TextId.StatusAlarm);
   }
   if (status === NestStatus.Charging) {
-    return AppStrings.text(TextId.StatusCharging, language);
+    return AppStrings.text(TextId.StatusCharging);
   }
-  return AppStrings.text(TextId.StatusOffline, language);
+  return AppStrings.text(TextId.StatusOffline);
 }
 
 /**
  * 工作模式文案。
  *
  * @param mode 工作模式
- * @param language 语言
  * @returns 文案
  */
-export function workModeText(mode: WorkMode, language: Language): string {
-  return AppStrings.text(mode === WorkMode.Manual ? TextId.ModeManual : TextId.ModeAuto, language);
+export function workModeText(mode: WorkMode): string {
+  return AppStrings.text(mode === WorkMode.Manual ? TextId.ModeManual : TextId.ModeAuto);
 }
 
 /**
  * 舱盖状态文案。
  *
  * @param lid 舱盖状态
- * @param language 语言
  * @returns 文案
  */
-export function lidText(lid: LidState, language: Language): string {
-  return AppStrings.text(lid === LidState.Open ? TextId.LidOpen : TextId.LidClosed, language);
+export function lidText(lid: LidState): string {
+  return AppStrings.text(lid === LidState.Open ? TextId.LidOpen : TextId.LidClosed);
 }
 
 /**
  * 充电状态文案。
  *
  * @param charging 充电状态
- * @param language 语言
  * @returns 文案
  */
-export function chargingText(charging: ChargingState, language: Language): string {
-  return AppStrings.text(charging === ChargingState.Charging ? TextId.ChargingActive : TextId.ChargingIdle, language);
+export function chargingText(charging: ChargingState): string {
+  return AppStrings.text(charging === ChargingState.Charging ? TextId.ChargingActive : TextId.ChargingIdle);
 }
 
 /**
  * 告警等级文案。
  *
  * @param level 等级
- * @param language 语言
  * @returns 文案
  */
-export function alertLevelText(level: AlertLevel, language: Language): string {
+export function alertLevelText(level: AlertLevel): string {
   if (level === AlertLevel.Critical) {
-    return AppStrings.text(TextId.LevelCritical, language);
+    return AppStrings.text(TextId.LevelCritical);
   }
   if (level === AlertLevel.Warning) {
-    return AppStrings.text(TextId.LevelWarning, language);
+    return AppStrings.text(TextId.LevelWarning);
   }
-  return AppStrings.text(TextId.LevelInfo, language);
+  return AppStrings.text(TextId.LevelInfo);
 }
 
 /**
  * 告警类型文案。
  *
  * @param type 类型
- * @param language 语言
  * @returns 文案
  */
-export function alertTypeText(type: AlertType, language: Language): string {
+export function alertTypeText(type: AlertType): string {
   if (type === AlertType.Temperature) {
-    return AppStrings.text(TextId.AlertTypeTemperature, language);
+    return AppStrings.text(TextId.AlertTypeTemperature);
   }
   if (type === AlertType.Smoke) {
-    return AppStrings.text(TextId.AlertTypeSmoke, language);
+    return AppStrings.text(TextId.AlertTypeSmoke);
   }
   if (type === AlertType.Water) {
-    return AppStrings.text(TextId.AlertTypeWater, language);
+    return AppStrings.text(TextId.AlertTypeWater);
   }
   if (type === AlertType.Tilt) {
-    return AppStrings.text(TextId.AlertTypeTilt, language);
+    return AppStrings.text(TextId.AlertTypeTilt);
   }
   if (type === AlertType.Intrusion) {
-    return AppStrings.text(TextId.AlertTypeIntrusion, language);
+    return AppStrings.text(TextId.AlertTypeIntrusion);
   }
-  return AppStrings.text(TextId.AlertTypeLidTimeout, language);
+  return AppStrings.text(TextId.AlertTypeLidTimeout);
 }
 
 /**
  * 角色文案。
  *
  * @param role 角色
- * @param language 语言
  * @returns 文案
  */
-export function roleText(role: UserRole, language: Language): string {
-  return AppStrings.text(role === UserRole.Admin ? TextId.RoleAdmin : TextId.RoleUser, language);
+export function roleText(role: UserRole): string {
+  return AppStrings.text(role === UserRole.Admin ? TextId.RoleAdmin : TextId.RoleUser);
 }
 
 /**
  * 指令文案。
  *
  * @param command 指令标识
- * @param language 语言
  * @returns 文案
  */
-export function commandText(command: string, language: Language): string {
+export function commandText(command: string): string {
   if (command === 'openLid') {
-    return AppStrings.text(TextId.CommandOpenLid, language);
+    return AppStrings.text(TextId.CommandOpenLid);
   }
   if (command === 'closeLid') {
-    return AppStrings.text(TextId.CommandCloseLid, language);
+    return AppStrings.text(TextId.CommandCloseLid);
   }
   if (command === 'startCharging') {
-    return AppStrings.text(TextId.CommandStartCharging, language);
+    return AppStrings.text(TextId.CommandStartCharging);
   }
   if (command === 'stopCharging') {
-    return AppStrings.text(TextId.CommandStopCharging, language);
+    return AppStrings.text(TextId.CommandStopCharging);
   }
-  return AppStrings.text(TextId.CommandEmergencyStop, language);
+  return AppStrings.text(TextId.CommandEmergencyStop);
 }

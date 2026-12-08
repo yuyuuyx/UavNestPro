@@ -1,4 +1,4 @@
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { AlertRecord } from '../../model/Alert';
 import { Nest, NestStatus } from '../../model/Nest';
@@ -18,7 +18,6 @@ import { SectionHeader } from '../../components/SectionHeader';
 @Component
 export struct HomeTab {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop nests: Nest[] = [];
   @Prop alerts: AlertRecord[] = [];
   @Prop selectMode: boolean = false;
@@ -50,10 +49,6 @@ export struct HomeTab {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
-
   private summary(): HomeSummary {
     return HomeSummary.from(this.nests, this.alerts);
   }
@@ -72,10 +67,10 @@ export struct HomeTab {
         Row({ space: Dimens.GAP_SM }) {
           SearchField({
             value: this.query,
-            placeholder: AppStrings.text(TextId.Search, this.language()),
+            placeholder: AppStrings.text(TextId.Search),
             onValueChange: (value: string) => this.onQueryChange(value)
           })
-          Text(AppStrings.text(TextId.Cancel, this.language()))
+          Text(AppStrings.text(TextId.Cancel))
             .fontSize(Dimens.FONT_SMALL)
             .fontColor(this.scheme().accent)
             .onClick(() => this.onCloseSearch())
@@ -86,25 +81,25 @@ export struct HomeTab {
 
       Row({ space: 18 }) {
         FilterChip({
-          label: AppStrings.text(TextId.HomeFilterAll, this.language()),
+          label: AppStrings.text(TextId.HomeFilterAll),
           count: this.nests.length,
           active: this.filter === HomeFilter.All,
           onTap: () => this.filter = HomeFilter.All
         })
         FilterChip({
-          label: AppStrings.text(TextId.HomeFilterOnline, this.language()),
+          label: AppStrings.text(TextId.HomeFilterOnline),
           count: countByStatus(this.nests, NestStatus.Online),
           active: this.filter === HomeFilter.Online,
           onTap: () => this.filter = HomeFilter.Online
         })
         FilterChip({
-          label: AppStrings.text(TextId.HomeFilterAlarm, this.language()),
+          label: AppStrings.text(TextId.HomeFilterAlarm),
           count: countByStatus(this.nests, NestStatus.Alarm),
           active: this.filter === HomeFilter.Alarm,
           onTap: () => this.filter = HomeFilter.Alarm
         })
         FilterChip({
-          label: AppStrings.text(TextId.HomeFilterCharging, this.language()),
+          label: AppStrings.text(TextId.HomeFilterCharging),
           count: countByStatus(this.nests, NestStatus.Charging),
           active: this.filter === HomeFilter.Charging,
           onTap: () => this.filter = HomeFilter.Charging
@@ -116,24 +111,24 @@ export struct HomeTab {
         MetricTile({
           symbol: $r('sys.symbol.house'),
           value: this.summary().total.toString(),
-          label: AppStrings.text(TextId.MetricTotal, this.language())
+          label: AppStrings.text(TextId.MetricTotal)
         })
         MetricTile({
           symbol: $r('sys.symbol.checkmark_circle'),
           value: this.summary().online.toString(),
-          label: AppStrings.text(TextId.MetricOnline, this.language()),
+          label: AppStrings.text(TextId.MetricOnline),
           accent: this.scheme().statusOnline
         })
         MetricTile({
           symbol: $r('sys.symbol.exclamationmark_triangle'),
           value: this.summary().alarm.toString(),
-          label: AppStrings.text(TextId.MetricAlarm, this.language()),
+          label: AppStrings.text(TextId.MetricAlarm),
           accent: this.scheme().statusAlarm
         })
         MetricTile({
           symbol: $r('sys.symbol.bolt'),
           value: this.summary().charging.toString(),
-          label: AppStrings.text(TextId.MetricCharging, this.language()),
+          label: AppStrings.text(TextId.MetricCharging),
           accent: this.scheme().statusCharging
         })
       }
@@ -144,23 +139,23 @@ export struct HomeTab {
         MetricTile({
           symbol: $r('sys.symbol.wifi_slash'),
           value: this.summary().offline.toString(),
-          label: AppStrings.text(TextId.MetricOffline, this.language()),
+          label: AppStrings.text(TextId.MetricOffline),
           accent: this.scheme().statusOffline
         })
         MetricTile({
           symbol: $r('sys.symbol.thermometer'),
           value: this.summary().averageTemperature,
-          label: AppStrings.text(TextId.MetricAverageTemperature, this.language())
+          label: AppStrings.text(TextId.MetricAverageTemperature)
         })
         MetricTile({
           symbol: $r('sys.symbol.drop'),
           value: this.summary().averageHumidity,
-          label: AppStrings.text(TextId.MetricAverageHumidity, this.language())
+          label: AppStrings.text(TextId.MetricAverageHumidity)
         })
         MetricTile({
           symbol: $r('sys.symbol.bell'),
           value: this.summary().pendingAlerts.toString(),
-          label: AppStrings.text(TextId.MetricPendingAlerts, this.language()),
+          label: AppStrings.text(TextId.MetricPendingAlerts),
           accent: this.scheme().statusAlarm
         })
       }
@@ -170,13 +165,13 @@ export struct HomeTab {
       Row({ space: Dimens.GAP_MD }) {
         QuickActionButton({
           symbol: $r('sys.symbol.checkmark_circle'),
-          label: AppStrings.text(TextId.ActionSelfCheck, this.language()),
+          label: AppStrings.text(TextId.ActionSelfCheck),
           primary: true,
           onTap: () => this.onSelfCheck()
         })
         QuickActionButton({
           symbol: $r('sys.symbol.arrow_clockwise'),
-          label: AppStrings.text(TextId.ActionRefresh, this.language()),
+          label: AppStrings.text(TextId.ActionRefresh),
           onTap: () => this.onRefresh()
         })
       }
@@ -184,15 +179,15 @@ export struct HomeTab {
       .margin({ top: Dimens.GAP_LG })
 
       SectionHeader({
-        title: AppStrings.text(this.searchMode ? TextId.SectionSearchResults : TextId.SectionNests, this.language()),
-        countText: AppStrings.format(TextId.NestsCount, this.language(), this.visibleNests().length.toString()),
-        actionLabel: this.canManage ? AppStrings.text(TextId.Add, this.language()) : '',
+        title: AppStrings.text(this.searchMode ? TextId.SectionSearchResults : TextId.SectionNests),
+        countText: AppStrings.format(TextId.NestsCount, this.visibleNests().length.toString()),
+        actionLabel: this.canManage ? AppStrings.text(TextId.Add) : '',
         onAction: () => this.onAdd()
       })
 
       if (this.visibleNests().length === 0) {
         EmptyState({
-          message: AppStrings.text(this.searchMode ? TextId.HomeEmptySearch : TextId.HomeEmpty, this.language()),
+          message: AppStrings.text(this.searchMode ? TextId.HomeEmptySearch : TextId.HomeEmpty),
           symbol: $r('sys.symbol.house')
         })
       } else {
@@ -213,7 +208,7 @@ export struct HomeTab {
         .width('100%')
       }
 
-      Text(AppStrings.text(this.selectMode ? TextId.HomeFooterSelect : TextId.HomeFooterHint, this.language()))
+      Text(AppStrings.text(this.selectMode ? TextId.HomeFooterSelect : TextId.HomeFooterHint))
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(Dimens.FONT_CAPTION)

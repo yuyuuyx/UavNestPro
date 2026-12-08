@@ -1,4 +1,4 @@
-import { AppStrings, Language, languageOf } from '../../localization/AppStrings';
+import { AppStrings } from '../../localization/AppStrings';
 import { TextId } from '../../localization/TextId';
 import { AlertRecord, AlertState } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
@@ -19,7 +19,6 @@ enum AlertFilter {
 @Component
 export struct AlertsTab {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @StorageProp('appLanguage') languageCode: string = Language.Chinese;
   @Prop alerts: AlertRecord[] = [];
   @Prop nests: Nest[] = [];
   @Prop selectMode: boolean = false;
@@ -35,10 +34,6 @@ export struct AlertsTab {
 
   @State private filter: AlertFilter = AlertFilter.All;
   @State private expandedId: string = '';
-
-  private language(): Language {
-    return languageOf(this.languageCode);
-  }
 
   private countOf(state: AlertState): number {
     let count: number = 0;
@@ -90,19 +85,19 @@ export struct AlertsTab {
     Column() {
       Row({ space: 18 }) {
         FilterChip({
-          label: AppStrings.text(TextId.AlertsFilterAll, this.language()),
+          label: AppStrings.text(TextId.AlertsFilterAll),
           count: this.alerts.length,
           active: this.filter === AlertFilter.All,
           onTap: () => this.filter = AlertFilter.All
         })
         FilterChip({
-          label: AppStrings.text(TextId.AlertsFilterPending, this.language()),
+          label: AppStrings.text(TextId.AlertsFilterPending),
           count: this.countOf(AlertState.Pending),
           active: this.filter === AlertFilter.Pending,
           onTap: () => this.filter = AlertFilter.Pending
         })
         FilterChip({
-          label: AppStrings.text(TextId.AlertsFilterDone, this.language()),
+          label: AppStrings.text(TextId.AlertsFilterDone),
           count: this.countOf(AlertState.Done),
           active: this.filter === AlertFilter.Done,
           onTap: () => this.filter = AlertFilter.Done
@@ -113,7 +108,7 @@ export struct AlertsTab {
 
       if (this.visibleAlerts().length === 0) {
         EmptyState({
-          message: AppStrings.text(TextId.AlertsEmpty, this.language()),
+          message: AppStrings.text(TextId.AlertsEmpty),
           symbol: $r('sys.symbol.bell')
         })
       } else {

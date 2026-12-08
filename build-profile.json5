@@ -1,5 +1,20 @@
 {
   "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\yuyuuy\\.ohos\\config\\default_UavNestHarmony_SjMvKjamNuE66ew3cWxuzD3rq-DEPl-rUbzHrAdb1rk=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001BDE7544F54CF0A2C61610D054151960F59B62A629E6D5DAC9850200553B8A35DDFEFA483ADCE671",
+          "profile": "C:\\Users\\yuyuuy\\.ohos\\config\\default_UavNestHarmony_SjMvKjamNuE66ew3cWxuzD3rq-DEPl-rUbzHrAdb1rk=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\yuyuuy\\.ohos\\config\\default_UavNestHarmony_SjMvKjamNuE66ew3cWxuzD3rq-DEPl-rUbzHrAdb1rk=.p12",
+          "storePassword": "0000001BC574BB3C88AC164B03F4533DC793260A890CE0099C2830F551CFFB001125C11C5537003F194716"
+        }
+      }
+    ],
     "products": [
       {
         "name": "default",
