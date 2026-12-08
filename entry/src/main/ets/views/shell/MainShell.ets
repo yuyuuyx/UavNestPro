@@ -267,7 +267,7 @@ export struct MainShell {
       }
     } else if (this.signedIn && (this.activeTab === MainTab.Home || this.activeTab === MainTab.Alerts)) {
       AppIconButton({
-        symbol: $r('sys.symbol.more'),
+        dots: true,
         buttonSize: Dimens.HEADER_ACTION_SIZE,
         iconSize: Dimens.FONT_TITLE,
         onTap: () => this.menuVisible = true

@@ -143,6 +143,11 @@ export enum TextId {
   MapLegendAlarm = 'map.legendAlarm',
   MapLegendCharging = 'map.legendCharging',
   MapLegendOffline = 'map.legendOffline',
+  MapSatelliteOn = 'map.satelliteOn',
+  MapSatelliteOff = 'map.satelliteOff',
+  MapNestList = 'map.nestList',
+  MapNestCount = 'map.nestCount',
+  MapNestListEmpty = 'map.nestListEmpty',
 
   /* 告警中心 */
   AlertsFilterAll = 'alerts.filterAll',
@@ -184,6 +189,7 @@ export enum TextId {
   DetailSensorIlluminance = 'detail.sensorIlluminance',
   DetailSensorLid = 'detail.sensorLid',
   DetailSensorCharging = 'detail.sensorCharging',
+  DetailSensorBattery = 'detail.sensorBattery',
   DetailSensorCoordinates = 'detail.sensorCoordinates',
   DetailControl = 'detail.control',
   DetailNote = 'detail.note',

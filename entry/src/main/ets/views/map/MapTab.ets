@@ -36,6 +36,10 @@ export struct MapTab {
   @State private selectedId: string = '';
   /** 是否处于全屏地图。 */
   @State private fullscreen: boolean = false;
+  /** 是否使用卫星底图。 */
+  @State private satellite: boolean = false;
+  /** 全屏地图的机巢列表是否展开。 */
+  @State private listExpanded: boolean = true;
 
   /** 高德地图相机句柄，示意地图模式下不会被使用。 */
   private camera: MapCameraController = new MapCameraController();
@@ -92,6 +96,17 @@ export struct MapTab {
       return;
     }
     this.onToast(AppStrings.text(this.usingAmap() ? TextId.MapLoading : TextId.MapLocateUnavailable));
+  }
+
+  /**
+   * 切换卫星图：保持当前相机位置，仅替换底图样式。
+   */
+  private toggleSatellite(): void {
+    if (!this.usingAmap()) {
+      return;
+    }
+    this.satellite = !this.satellite;
+    this.onToast(AppStrings.text(this.satellite ? TextId.MapSatelliteOn : TextId.MapSatelliteOff));
   }
 
   /**
@@ -212,6 +227,28 @@ export struct MapTab {
     .onClick(action)
   }
 
+  /**
+   * 带选中态的地图开关按钮，用于卫星图切换。
+   *
+   * @param symbol 图标
+   * @param active 是否处于开启状态
+   * @param action 点击回调
+   */
+  @Builder
+  mapToggle(symbol: Resource, active: boolean, action: () => void) {
+    Stack({ alignContent: Alignment.Center }) {
+      SymbolGlyph(symbol)
+        .fontSize(Dimens.FONT_BODY)
+        .fontColor([active ? this.scheme().onAccent : this.scheme().textSecondary])
+    }
+    .width(28)
+    .height(28)
+    .borderRadius(Dimens.RADIUS_SMALL)
+    .backgroundColor(active ? this.scheme().accent : this.scheme().surfaceElevated)
+    .border({ width: 1, color: active ? this.scheme().accent : this.scheme().border })
+    .onClick(action)
+  }
+
   @Builder
   legendItem(status: NestStatus, label: string) {
     Row({ space: Dimens.GAP_XS }) {
@@ -236,6 +273,7 @@ export struct MapTab {
     if (this.usingAmap()) {
       AmapMapView({
         nests: this.nests,
+        satellite: this.satellite,
         controller: this.camera,
         onSelect: (nestId: string) => this.selectedId = nestId,
         onLocateResult: (result: LocateResult) => this.handleLocateResult(result)
@@ -266,6 +304,9 @@ export struct MapTab {
       if (showFullscreen) {
         this.mapAction($r('sys.symbol.arrow_up_left_and_arrow_down_right'), () => this.fullscreen = true)
       }
+      if (this.usingAmap()) {
+        this.mapToggle($r('sys.symbol.satellite'), this.satellite, () => this.toggleSatellite())
+      }
       this.mapAction($r('sys.symbol.scope'), () => this.locateMe())
       this.mapAction($r('sys.symbol.location_up'), () => this.recenterMap())
       this.mapAction($r('sys.symbol.plus'), () => this.zoomInMap())
@@ -275,11 +316,11 @@ export struct MapTab {
   }
 
   /**
-   * 全屏地图内容：地图铺满窗口，保留悬浮按钮、选中卡片与退出入口。
+   * 全屏地图内容：地图铺满窗口，顶部退出入口与悬浮按钮，底部毛玻璃机巢列表。
    */
   @Builder
   fullscreenMap() {
-    Stack({ alignContent: Alignment.TopStart }) {
+    Stack({ alignContent: Alignment.Bottom }) {
       this.mapLayer(0)
 
       Row({ space: Dimens.GAP_SM }) {
@@ -296,19 +337,121 @@ export struct MapTab {
 
       this.mapControls(false, this.topInset + 76)
 
-      if (this.selectedNest() !== null) {
-        Column() {
+      Column({ space: Dimens.GAP_SM }) {
+        if (this.selectedNest() !== null) {
           this.popup(this.selectedNest() as Nest)
         }
-        .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.End)
-        .padding({ bottom: this.bottomInset })
+        this.fullscreenNestList()
       }
+      .width('100%')
+      .padding({ left: 12, right: 12, bottom: this.bottomInset + 24 })
     }
     .width('100%')
     .height('100%')
     .backgroundColor(this.scheme().mapLand)
+  }
+
+  /**
+   * 全屏地图底部的机巢列表：毛玻璃面板，可展开 / 收起。
+   */
+  @Builder
+  fullscreenNestList() {
+    Column() {
+      Row({ space: Dimens.GAP_SM }) {
+        SymbolGlyph($r('sys.symbol.list_bullet'))
+          .fontSize(Dimens.FONT_BODY)
+          .fontColor([this.scheme().accent])
+        Text(AppStrings.text(TextId.MapNestList))
+          .fontSize(Dimens.FONT_TITLE)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.scheme().textPrimary)
+          .layoutWeight(1)
+        Text(AppStrings.format(TextId.MapNestCount, this.nests.length.toString()))
+          .fontSize(Dimens.FONT_CAPTION)
+          .fontColor(this.scheme().textTertiary)
+        SymbolGlyph(this.listExpanded ? $r('sys.symbol.chevron_down') : $r('sys.symbol.chevron_up'))
+          .fontSize(Dimens.FONT_SMALL)
+          .fontColor([this.scheme().textTertiary])
+      }
+      .width('100%')
+      .padding({ left: Dimens.GAP_MD, right: Dimens.GAP_MD, top: 12, bottom: 12 })
+      .onClick(() => this.listExpanded = !this.listExpanded)
+
+      if (this.listExpanded) {
+        if (this.nests.length === 0) {
+          Text(AppStrings.text(TextId.MapNestListEmpty))
+            .width('100%')
+            .fontSize(Dimens.FONT_SMALL)
+            .fontColor(this.scheme().textTertiary)
+            .textAlign(TextAlign.Center)
+            .padding({ top: Dimens.GAP_LG, bottom: Dimens.GAP_LG })
+        } else {
+          List({ space: Dimens.GAP_SM }) {
+            ForEach(this.nests, (nest: Nest) => {
+              ListItem() {
+                this.overlayNestRow(nest)
+              }
+            }, (nest: Nest) => 'overlay_' + nest.id + '_' + nest.status.toString())
+          }
+          .width('100%')
+          .height(Dimens.FULLSCREEN_LIST_HEIGHT)
+          .padding({ left: Dimens.GAP_MD, right: Dimens.GAP_MD, bottom: Dimens.GAP_SM })
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
+        }
+      }
+    }
+    .width('100%')
+    .borderRadius(Dimens.CARD_RADIUS)
+    .backgroundEffect({
+      radius: 36,
+      saturation: 1.2,
+      brightness: 1.0,
+      color: this.scheme().glass
+    })
+    .border({ width: 1, color: this.scheme().glassBorder })
+    .shadow({ radius: 18, color: this.scheme().shadow, offsetX: 0, offsetY: 8 })
+    .clip(true)
+  }
+
+  /**
+   * 毛玻璃列表中的机巢行。
+   *
+   * @param nest 机巢
+   */
+  @Builder
+  overlayNestRow(nest: Nest) {
+    Row({ space: Dimens.GAP_SM }) {
+      Column() {
+        Text(nest.name)
+          .width('100%')
+          .fontSize(Dimens.FONT_SMALL)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.scheme().textPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(nest.address)
+          .width('100%')
+          .fontSize(Dimens.FONT_CAPTION)
+          .fontColor(this.scheme().textTertiary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      StatusChip({ status: nest.status })
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .borderRadius(Dimens.RADIUS_SMALL)
+    .backgroundColor(this.selectedId === nest.id ? this.scheme().accentSoft : this.scheme().glassRow)
+    .border({
+      width: 1,
+      color: this.selectedId === nest.id ? this.scheme().accent : this.scheme().border
+    })
+    .onClick(() => this.selectNest(nest.id))
   }
 
   build() {

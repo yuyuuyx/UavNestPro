@@ -139,6 +139,11 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.MapLegendAlarm, '告警',
   TextId.MapLegendCharging, '充电中',
   TextId.MapLegendOffline, '离线',
+  TextId.MapSatelliteOn, '已切换卫星图',
+  TextId.MapSatelliteOff, '已切换标准地图',
+  TextId.MapNestList, '机巢列表',
+  TextId.MapNestCount, '{0} 台',
+  TextId.MapNestListEmpty, '暂无机巢',
 
   TextId.AlertsFilterAll, '全部',
   TextId.AlertsFilterPending, '未处理',
@@ -165,7 +170,7 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.ProfileSearchPlaceholder, '搜索设置项',
   TextId.ProfileAboutTitle, '关于系统',
   TextId.ProfileAboutMessage,
-    '无人机机巢管控系统\n版本：v2.0.0\n技术栈：ArkTS / ArkUI · HarmonyOS',
+    '无人机机巢管控系统\n版本：v2.2.0\n技术栈：ArkTS / ArkUI · HarmonyOS',
   TextId.ToastAccountManaged, '账号信息由管理员维护',
   TextId.ToastMqttOk, 'MQTT 连接正常',
 
@@ -178,6 +183,7 @@ const CHINESE_TABLE: Map<string, string> = buildTable([
   TextId.DetailSensorIlluminance, '光照',
   TextId.DetailSensorLid, '舱盖',
   TextId.DetailSensorCharging, '充电',
+  TextId.DetailSensorBattery, '电池',
   TextId.DetailSensorCoordinates, '坐标',
   TextId.DetailControl, '远程控制',
   TextId.DetailNote, '指令通过 MQTT 下发，设备回执后自动刷新状态',

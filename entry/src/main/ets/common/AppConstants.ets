@@ -35,7 +35,7 @@ export class AppConstants {
   static readonly EVENT_SYSTEM_THEME_CHANGED: number = 2001;
 
   /** 演示版本号。 */
-  static readonly APP_VERSION: string = 'v2.0.0';
+  static readonly APP_VERSION: string = 'v2.2.0';
 
   /** 越界坐标判断。 */
   static readonly MIN_LONGITUDE: number = -180;

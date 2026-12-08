@@ -120,7 +120,7 @@ export struct NestCard {
         MiniMetric({
           value: this.chargingValue(),
           unit: '',
-          label: AppStrings.text(TextId.DetailSensorCharging)
+          label: AppStrings.text(TextId.DetailSensorBattery)
         })
       }
       .width('100%')

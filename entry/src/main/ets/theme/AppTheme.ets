@@ -39,6 +39,10 @@ export class ColorScheme {
 
   scrim: string = 'rgba(18, 40, 70, 0.36)';
   overlay: string = 'rgba(255, 255, 255, 0.92)';
+  /** 高斯模糊面板底色。 */
+  glass: string = 'rgba(255, 255, 255, 0.30)';
+  glassBorder: string = 'rgba(255, 255, 255, 0.72)';
+  glassRow: string = 'rgba(255, 255, 255, 0.62)';
   barBackground: string = 'rgba(255, 255, 255, 0.94)';
   tabInactive: string = '#93A5B9';
   inputBackground: string = '#F6F9FD';
@@ -102,6 +106,9 @@ function createDarkScheme(): ColorScheme {
 
   scheme.scrim = 'rgba(0, 0, 0, 0.55)';
   scheme.overlay = 'rgba(17, 28, 46, 0.96)';
+  scheme.glass = 'rgba(18, 30, 48, 0.34)';
+  scheme.glassBorder = 'rgba(130, 152, 178, 0.26)';
+  scheme.glassRow = 'rgba(32, 48, 70, 0.62)';
   scheme.barBackground = 'rgba(26, 41, 64, 0.94)';
   scheme.tabInactive = '#8398B3';
   scheme.inputBackground = '#22344C';
