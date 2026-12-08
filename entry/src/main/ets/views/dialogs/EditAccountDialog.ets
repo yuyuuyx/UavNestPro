@@ -2,8 +2,6 @@ import { AuthError, AuthResult } from '../../model/Auth';
 import { Account, UserRole } from '../../model/User';
 import { roleText } from '../../common/Formatters';
 import { Validators, ValidationError } from '../../common/Validators';
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { AppButton, ButtonKind } from '../../components/AppButton';
@@ -46,25 +44,25 @@ export struct EditAccountDialog {
 
   private validationText(error: ValidationError): string {
     if (error === ValidationError.UsernameEmpty) {
-      return AppStrings.text(TextId.ValidationUsernameEmpty);
+      return '请输入用户名';
     }
     if (error === ValidationError.UsernameLength) {
-      return AppStrings.text(TextId.ValidationUsernameLength);
+      return '用户名长度应为 3-20 个字符';
     }
     if (error === ValidationError.UsernameFormat) {
-      return AppStrings.text(TextId.ValidationUsernameFormat);
+      return '用户名仅支持字母、数字和下划线';
     }
     if (error === ValidationError.PasswordEmpty) {
-      return AppStrings.text(TextId.ValidationPasswordEmpty);
+      return '请输入密码';
     }
     if (error === ValidationError.PasswordTooShort) {
-      return AppStrings.text(TextId.ValidationPasswordShort);
+      return '密码长度不能少于 6 位';
     }
     if (error === ValidationError.PasswordTooLong) {
-      return AppStrings.text(TextId.ValidationPasswordLong);
+      return '密码长度不能超过 32 位';
     }
     if (error === ValidationError.PasswordContainsSpace) {
-      return AppStrings.text(TextId.ValidationPasswordSpace);
+      return '密码不能包含空格';
     }
     return '';
   }
@@ -78,9 +76,9 @@ export struct EditAccountDialog {
     }
     const result: AuthResult = this.onSave(this.username.trim(), this.password);
     if (result.error === AuthError.UsernameTaken) {
-      this.message = AppStrings.text(TextId.AuthUsernameTaken);
+      this.message = '用户名已被占用';
     } else if (!result.isSuccess()) {
-      this.message = AppStrings.text(TextId.AuthUserNotFound);
+      this.message = '账号不存在，请检查用户名或先注册';
     }
   }
 
@@ -93,20 +91,19 @@ export struct EditAccountDialog {
         .onClick(() => this.onCancel())
 
       Column() {
-        Text(AppStrings.text(TextId.UsersEditTitle))
+        Text('修改账号')
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.scheme().textPrimary)
-        Text(AppStrings.format(TextId.UsersEditHint, this.originalUsername,
-          roleText(this.role)))
+        Text('正在修改：' + this.originalUsername + '（' + roleText(this.role) + '）')
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().textTertiary)
           .margin({ top: 5, bottom: Dimens.GAP_LG })
 
         AppTextField({
-          label: AppStrings.text(TextId.Account),
+          label: '账号',
           value: this.username,
-          placeholder: AppStrings.text(TextId.AccountPlaceholder),
+          placeholder: '请输入账号',
           compact: true,
           maxLength: 20,
           errorText: this.validationText(this.usernameError),
@@ -120,9 +117,9 @@ export struct EditAccountDialog {
         Row().height(Dimens.GAP_MD)
 
         AppTextField({
-          label: AppStrings.text(TextId.Password),
+          label: '密码',
           value: this.password,
-          placeholder: AppStrings.text(TextId.PasswordPlaceholder),
+          placeholder: '请输入密码',
           password: true,
           compact: true,
           maxLength: 32,
@@ -145,7 +142,7 @@ export struct EditAccountDialog {
           Blank()
           Column() {
             AppButton({
-              label: AppStrings.text(TextId.Cancel),
+              label: '取消',
               kind: ButtonKind.Ghost,
               compact: true,
               onTap: () => this.onCancel()
@@ -155,7 +152,7 @@ export struct EditAccountDialog {
 
           Column() {
             AppButton({
-              label: AppStrings.text(TextId.Save),
+              label: '保存',
               kind: ButtonKind.Primary,
               compact: true,
               onTap: () => this.submit()

@@ -3,8 +3,6 @@ import {
   formatDateTime,
   formatRelativeTime
 } from '../common/Formatters';
-import { AppStrings } from '../localization/AppStrings';
-import { TextId } from '../localization/TextId';
 import { AlertRecord, AlertState } from '../model/Alert';
 import { AlertLevelChip } from './AlertLevelChip';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../theme/AppTheme';
@@ -41,17 +39,16 @@ export struct AlertCard {
 
   private valueText(): string {
     if (this.alert.binary) {
-      return AppStrings.text(TextId.AlertValueTriggered);
+      return '已触发';
     }
     return this.alert.value.toString() + ' ' + this.alert.unit;
   }
 
   private thresholdText(): string {
     if (this.alert.binary) {
-      return AppStrings.text(TextId.AlertThresholdBinary);
+      return '开关量告警';
     }
-    return AppStrings.format(TextId.AlertThresholdUpper,
-      this.alert.threshold.toString() + ' ' + this.alert.unit);
+    return '上限 ' + this.alert.threshold.toString() + ' ' + this.alert.unit;
   }
 
   /**
@@ -104,11 +101,11 @@ export struct AlertCard {
         Text(formatDateTime(this.alert.time) + ' · ' + formatRelativeTime(this.alert.time))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
-        Text(AppStrings.text(this.alert.state === AlertState.Pending ? TextId.AlertPending : TextId.AlertDone))
+        Text(this.alert.state === AlertState.Pending ? '待处理' : '已处理')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.alert.state === AlertState.Pending ? this.scheme().danger : this.scheme().success)
         if (!this.alert.read) {
-          Text(AppStrings.text(TextId.AlertUnread))
+          Text('未读')
             .fontSize(Dimens.FONT_CAPTION)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.scheme().accent)
@@ -119,8 +116,7 @@ export struct AlertCard {
 
       if (this.expanded) {
         Column() {
-          Text(AppStrings.format(TextId.AlertDetailLine, this.valueText(),
-              this.thresholdText(), this.nestDeviceId))
+          Text('当前值 ' + this.valueText() + ' · 阈值 ' + this.thresholdText() + ' · 设备 ' + this.nestDeviceId)
             .width('100%')
             .fontSize(Dimens.FONT_SMALL)
             .lineHeight(18)
@@ -129,11 +125,11 @@ export struct AlertCard {
 
           Row({ space: Dimens.GAP_SM }) {
             if (!this.alert.read) {
-              this.actionButton(AppStrings.text(TextId.AlertReadAction), false,
+              this.actionButton('标记已读', false,
                 () => this.onRead())
             }
             if (this.alert.state === AlertState.Pending) {
-              this.actionButton(AppStrings.text(TextId.AlertResolveAction), true,
+              this.actionButton('标记处理完成', true,
                 () => this.onResolve())
             }
             Blank()

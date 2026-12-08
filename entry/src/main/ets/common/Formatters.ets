@@ -1,5 +1,3 @@
-import { AppStrings } from '../localization/AppStrings';
-import { TextId } from '../localization/TextId';
 import { AlertLevel, AlertType } from '../model/Alert';
 import { ChargingState, LidState, NestStatus, WorkMode } from '../model/Nest';
 import { UserRole } from '../model/User';
@@ -35,13 +33,13 @@ export function formatRelativeTime(timestamp: number): string {
   }
   const difference: number = Date.now() - timestamp;
   if (difference < 60000) {
-    return AppStrings.text(TextId.TimeJustNow);
+    return '刚刚';
   }
   if (difference < 3600000) {
-    return AppStrings.format(TextId.TimeMinutesAgo, Math.floor(difference / 60000).toString());
+    return Math.floor(difference / 60000).toString() + ' 分钟前';
   }
   if (difference < 86400000) {
-    return AppStrings.format(TextId.TimeHoursAgo, Math.floor(difference / 3600000).toString());
+    return Math.floor(difference / 3600000).toString() + ' 小时前';
   }
   return formatDateTime(timestamp);
 }
@@ -88,15 +86,15 @@ export function formatBattery(battery: number | null): string {
  */
 export function statusText(status: NestStatus): string {
   if (status === NestStatus.Online) {
-    return AppStrings.text(TextId.StatusOnline);
+    return '在线';
   }
   if (status === NestStatus.Alarm) {
-    return AppStrings.text(TextId.StatusAlarm);
+    return '告警';
   }
   if (status === NestStatus.Charging) {
-    return AppStrings.text(TextId.StatusCharging);
+    return '充电中';
   }
-  return AppStrings.text(TextId.StatusOffline);
+  return '离线';
 }
 
 /**
@@ -106,7 +104,7 @@ export function statusText(status: NestStatus): string {
  * @returns 文案
  */
 export function workModeText(mode: WorkMode): string {
-  return AppStrings.text(mode === WorkMode.Manual ? TextId.ModeManual : TextId.ModeAuto);
+  return mode === WorkMode.Manual ? '手动控制' : '自动巡检';
 }
 
 /**
@@ -116,7 +114,7 @@ export function workModeText(mode: WorkMode): string {
  * @returns 文案
  */
 export function lidText(lid: LidState): string {
-  return AppStrings.text(lid === LidState.Open ? TextId.LidOpen : TextId.LidClosed);
+  return lid === LidState.Open ? '开启' : '关闭';
 }
 
 /**
@@ -126,7 +124,7 @@ export function lidText(lid: LidState): string {
  * @returns 文案
  */
 export function chargingText(charging: ChargingState): string {
-  return AppStrings.text(charging === ChargingState.Charging ? TextId.ChargingActive : TextId.ChargingIdle);
+  return charging === ChargingState.Charging ? '充电中' : '空闲';
 }
 
 /**
@@ -137,12 +135,12 @@ export function chargingText(charging: ChargingState): string {
  */
 export function alertLevelText(level: AlertLevel): string {
   if (level === AlertLevel.Critical) {
-    return AppStrings.text(TextId.LevelCritical);
+    return '严重';
   }
   if (level === AlertLevel.Warning) {
-    return AppStrings.text(TextId.LevelWarning);
+    return '警告';
   }
-  return AppStrings.text(TextId.LevelInfo);
+  return '提示';
 }
 
 /**
@@ -153,21 +151,21 @@ export function alertLevelText(level: AlertLevel): string {
  */
 export function alertTypeText(type: AlertType): string {
   if (type === AlertType.Temperature) {
-    return AppStrings.text(TextId.AlertTypeTemperature);
+    return '温度超限';
   }
   if (type === AlertType.Smoke) {
-    return AppStrings.text(TextId.AlertTypeSmoke);
+    return '烟雾报警';
   }
   if (type === AlertType.Water) {
-    return AppStrings.text(TextId.AlertTypeWater);
+    return '水浸检测';
   }
   if (type === AlertType.Tilt) {
-    return AppStrings.text(TextId.AlertTypeTilt);
+    return '倾角异常';
   }
   if (type === AlertType.Intrusion) {
-    return AppStrings.text(TextId.AlertTypeIntrusion);
+    return '人体入侵';
   }
-  return AppStrings.text(TextId.AlertTypeLidTimeout);
+  return '舱盖未关';
 }
 
 /**
@@ -177,7 +175,7 @@ export function alertTypeText(type: AlertType): string {
  * @returns 文案
  */
 export function roleText(role: UserRole): string {
-  return AppStrings.text(role === UserRole.Admin ? TextId.RoleAdmin : TextId.RoleUser);
+  return role === UserRole.Admin ? '管理员' : '普通用户';
 }
 
 /**
@@ -188,16 +186,16 @@ export function roleText(role: UserRole): string {
  */
 export function commandText(command: string): string {
   if (command === 'openLid') {
-    return AppStrings.text(TextId.CommandOpenLid);
+    return '开舱';
   }
   if (command === 'closeLid') {
-    return AppStrings.text(TextId.CommandCloseLid);
+    return '关舱';
   }
   if (command === 'startCharging') {
-    return AppStrings.text(TextId.CommandStartCharging);
+    return '开始充电';
   }
   if (command === 'stopCharging') {
-    return AppStrings.text(TextId.CommandStopCharging);
+    return '停止充电';
   }
-  return AppStrings.text(TextId.CommandEmergencyStop);
+  return '急停';
 }

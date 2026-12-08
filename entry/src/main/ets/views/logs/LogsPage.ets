@@ -1,7 +1,5 @@
 import { formatDateTime } from '../../common/Formatters';
 import { LogFormatter } from '../../common/LogFormatter';
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { AuditLog } from '../../model/AuditLog';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
@@ -34,11 +32,11 @@ export struct LogsPage {
           onTap: () => this.onBack()
         })
         Column() {
-          Text(AppStrings.text(TextId.LogsTitle))
+          Text('后台日志')
             .fontSize(24)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.scheme().textPrimary)
-          Text(AppStrings.format(TextId.LogsCount, this.logs.length.toString()))
+          Text('共 ' + this.logs.length.toString() + ' 条记录')
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 4 })
@@ -46,7 +44,7 @@ export struct LogsPage {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        Text(AppStrings.text(TextId.LogsClear))
+        Text('清空')
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().danger)
           .padding({ left: 12, right: 12, top: 7, bottom: 7 })
@@ -61,7 +59,7 @@ export struct LogsPage {
 
       if (this.logs.length === 0) {
         EmptyState({
-          message: AppStrings.text(TextId.LogsEmpty),
+          message: '暂无日志记录',
           symbol: $r('sys.symbol.list_bullet')
         })
       } else {
@@ -74,7 +72,7 @@ export struct LogsPage {
                     .fontSize(Dimens.FONT_CAPTION)
                     .fontColor(this.scheme().textTertiary)
                     .layoutWeight(1)
-                  Text(log.actor === 'system' ? AppStrings.text(TextId.SystemActor) : log.actor)
+                  Text(log.actor === 'system' ? '系统' : log.actor)
                     .fontSize(Dimens.FONT_SMALL)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(this.scheme().textSecondary)
@@ -110,7 +108,7 @@ export struct LogsPage {
         .edgeEffect(EdgeEffect.Spring)
       }
 
-      Text(AppStrings.text(TextId.LogsFooter))
+      Text('日志保存在本机应用数据中。')
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(Dimens.FONT_CAPTION)

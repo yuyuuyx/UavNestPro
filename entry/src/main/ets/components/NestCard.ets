@@ -5,8 +5,6 @@ import {
   lidText,
   workModeText
 } from '../common/Formatters';
-import { AppStrings } from '../localization/AppStrings';
-import { TextId } from '../localization/TextId';
 import { Nest, NestStatus } from '../model/Nest';
 import { MiniMetric } from './MiniMetric';
 import { StatusChip } from './StatusChip';
@@ -105,35 +103,33 @@ export struct NestCard {
         MiniMetric({
           value: formatReading(this.nest.temperature, 1),
           unit: '℃',
-          label: AppStrings.text(TextId.DetailSensorTemperature)
+          label: '温度'
         })
         MiniMetric({
           value: formatReading(this.nest.humidity),
           unit: '%',
-          label: AppStrings.text(TextId.DetailSensorHumidity)
+          label: '湿度'
         })
         MiniMetric({
           value: formatReading(this.nest.illuminance),
           unit: 'lx',
-          label: AppStrings.text(TextId.DetailSensorIlluminance)
+          label: '光照'
         })
         MiniMetric({
           value: this.chargingValue(),
           unit: '',
-          label: AppStrings.text(TextId.DetailSensorBattery)
+          label: '电池'
         })
       }
       .width('100%')
       .margin({ top: Dimens.GAP_MD })
 
       Row() {
-        Text(AppStrings.format(TextId.CardLidMode, lidText(this.nest.lid),
-          workModeText(this.nest.mode)))
+        Text('舱盖 ' + lidText(this.nest.lid) + ' · ' + workModeText(this.nest.mode) + ' 模式')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
           .layoutWeight(1)
-        Text(AppStrings.format(TextId.CardUpdated,
-          formatRelativeTime(this.nest.updatedAt)))
+        Text('更新于 ' + formatRelativeTime(this.nest.updatedAt))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.nest.status === NestStatus.Alarm ? this.scheme().danger : this.scheme().textTertiary)
       }

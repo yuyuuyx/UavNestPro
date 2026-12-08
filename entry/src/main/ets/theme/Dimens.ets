@@ -27,12 +27,9 @@ export class Dimens {
   static readonly FONT_SMALL: number = 12;
   static readonly FONT_BODY: number = 14;
   static readonly FONT_TITLE: number = 16;
-  static readonly FONT_HEADLINE: number = 22;
-  static readonly FONT_DISPLAY: number = 28;
 
   static readonly ICON_SMALL: number = 18;
   static readonly ICON_MEDIUM: number = 22;
-  static readonly ICON_LARGE: number = 28;
   static readonly ICON_BUTTON: number = 42;
 
   static readonly BUTTON_HEIGHT: number = 50;
@@ -41,12 +38,9 @@ export class Dimens {
   static readonly INPUT_HEIGHT_COMPACT: number = 44;
   static readonly SETTING_ROW_HEIGHT: number = 56;
   static readonly HEADER_ACTION_SIZE: number = 42;
-  static readonly DOCK_HEIGHT: number = 64;
   static readonly DOCK_BOTTOM_MARGIN: number = 16;
   /** 内容区为悬浮底栏预留的高度。 */
   static readonly CONTENT_BOTTOM_SPACE: number = 104;
-  /** 顶部标题区高度。 */
-  static readonly HEADER_HEIGHT: number = 72;
   /** 地图默认高度。 */
   static readonly MAP_HEIGHT: number = 440;
   /** 全屏地图机巢列表高度。 */

@@ -1,5 +1,3 @@
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { AlertRecord, AlertState } from '../../model/Alert';
 import { Nest, NestStatus } from '../../model/Nest';
 import { UserRole } from '../../model/User';
@@ -81,7 +79,7 @@ export struct ProfileTab {
     Column() {
       SearchField({
         value: this.query,
-        placeholder: AppStrings.text(TextId.ProfileSearchPlaceholder),
+        placeholder: '搜索设置项',
         onValueChange: (value: string) => this.query = value
       })
 
@@ -104,8 +102,7 @@ export struct ProfileTab {
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.scheme().textPrimary)
-          Text(this.username.length > 0 ? this.username :
-            AppStrings.text(TextId.SubtitleProfileGuest))
+          Text(this.username.length > 0 ? this.username : '未登录 · 点击登录')
             .fontSize(Dimens.FONT_SMALL)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 4 })
@@ -128,17 +125,17 @@ export struct ProfileTab {
       .margin({ top: Dimens.GAP_MD })
       .onClick(() => {
         if (this.signedIn) {
-          this.onToast(AppStrings.text(TextId.ToastAccountManaged));
+          this.onToast('账号信息由管理员维护');
         } else {
           this.onSignIn();
         }
       })
 
       Row() {
-        this.statistic(this.nests.length.toString(), AppStrings.text(TextId.ProfileStatNests))
-        this.statistic(this.onlineCount().toString(), AppStrings.text(TextId.ProfileStatOnline))
+        this.statistic(this.nests.length.toString(), '我的机巢')
+        this.statistic(this.onlineCount().toString(), '在线')
         this.statistic(this.pendingAlertCount().toString(),
-          AppStrings.text(TextId.ProfileStatPending),
+          '未处理告警',
           this.pendingAlertCount() > 0 ? this.scheme().danger : this.scheme().textPrimary)
       }
       .width('100%')
@@ -148,14 +145,14 @@ export struct ProfileTab {
       .border({ width: 1, color: this.scheme().border })
       .margin({ top: Dimens.GAP_SM })
 
-      if (this.matches(AppStrings.text(TextId.ProfileNotifications)) ||
-        this.matches(AppStrings.text(TextId.ProfileDarkMode)) ||
-        this.matches(AppStrings.text(TextId.ProfileFollowSystem))) {
+      if (this.matches('告警通知') ||
+        this.matches('深色模式') ||
+        this.matches('跟随系统')) {
         Column() {
           SettingSwitchRow({
             symbol: $r('sys.symbol.bell'),
             iconColor: this.scheme().iconBlue,
-            label: AppStrings.text(TextId.ProfileNotifications),
+            label: '告警通知',
             isOn: this.notificationsEnabled,
             onSwitch: (enabled: boolean) => this.onNotificationsChange(enabled)
           })
@@ -163,7 +160,7 @@ export struct ProfileTab {
           SettingSwitchRow({
             symbol: $r('sys.symbol.moon'),
             iconColor: this.scheme().iconIndigo,
-            label: AppStrings.text(TextId.ProfileDarkMode),
+            label: '深色模式',
             isOn: this.themeMode === ThemeMode.Dark,
             onSwitch: (dark: boolean) => this.onThemeChange(dark)
           })
@@ -171,7 +168,7 @@ export struct ProfileTab {
           SettingSwitchRow({
             symbol: $r('sys.symbol.gearshape'),
             iconColor: this.scheme().iconSlate,
-            label: AppStrings.text(TextId.ProfileFollowSystem),
+            label: '跟随系统',
             isOn: this.followSystemTheme,
             onSwitch: (enabled: boolean) => this.onFollowSystemChange(enabled)
           })
@@ -185,31 +182,31 @@ export struct ProfileTab {
       }
 
       if (this.role === UserRole.Admin &&
-        (this.matches(AppStrings.text(TextId.ProfileAuditLogs)) ||
-          this.matches(AppStrings.text(TextId.ProfileUsers)) ||
-          this.matches(AppStrings.text(TextId.ProfileMqtt)))) {
+        (this.matches('后台日志') ||
+          this.matches('用户管理') ||
+          this.matches('消息服务'))) {
         Column() {
           SettingRow({
             symbol: $r('sys.symbol.list_bullet'),
             iconColor: this.scheme().iconCyan,
-            label: AppStrings.text(TextId.ProfileAuditLogs),
+            label: '后台日志',
             onTap: () => this.onOpenLogs()
           })
           this.divider()
           SettingRow({
             symbol: $r('sys.symbol.person_2'),
             iconColor: this.scheme().iconViolet,
-            label: AppStrings.text(TextId.ProfileUsers),
+            label: '用户管理',
             onTap: () => this.onOpenUsers()
           })
           this.divider()
           SettingRow({
             symbol: $r('sys.symbol.wifi'),
             iconColor: this.scheme().iconSky,
-            label: AppStrings.text(TextId.ProfileMqtt),
-            value: AppStrings.text(TextId.MqttConnected),
+            label: '消息服务',
+            value: 'MQTT 已连接',
             showChevron: false,
-            onTap: () => this.onToast(AppStrings.text(TextId.ToastMqttOk))
+            onTap: () => this.onToast('MQTT 连接正常')
           })
         }
         .width('100%')
@@ -220,20 +217,20 @@ export struct ProfileTab {
         .margin({ top: Dimens.GAP_MD })
       }
 
-      if (this.matches(AppStrings.text(TextId.ProfileAbout)) ||
-        this.matches(AppStrings.text(TextId.ProfileSignOut))) {
+      if (this.matches('关于系统') ||
+        this.matches('退出登录')) {
         Column() {
           SettingRow({
             symbol: $r('sys.symbol.info_circle'),
             iconColor: this.scheme().iconSlate,
-            label: AppStrings.text(TextId.ProfileAbout),
+            label: '关于系统',
             onTap: () => this.onAbout()
           })
           this.divider()
           SettingRow({
             symbol: $r('sys.symbol.power'),
             iconColor: this.scheme().iconRed,
-            label: AppStrings.text(TextId.ProfileSignOut),
+            label: '退出登录',
             showChevron: false,
             danger: true,
             onTap: () => this.onSignOut()
@@ -247,8 +244,7 @@ export struct ProfileTab {
         .margin({ top: Dimens.GAP_MD })
       }
 
-      Text(AppStrings.text(TextId.AppName) + ' · ' +
-        AppStrings.text(TextId.AppVersion) + ' ' + AppConstants.APP_VERSION)
+      Text('无人机机巢管控系统 · 版本 ' + AppConstants.APP_VERSION)
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(Dimens.FONT_CAPTION)

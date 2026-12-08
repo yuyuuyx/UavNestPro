@@ -1,5 +1,3 @@
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { Validators } from '../../common/Validators';
 import { AppConstants } from '../../common/AppConstants';
 import { Dimens } from '../../theme/Dimens';
@@ -30,17 +28,15 @@ export struct AddNestSheet {
   }
 
   private submit(): void {
-    this.nameError = Validators.isBlank(this.name) ?
-      AppStrings.text(TextId.AddNestErrorName) : '';
-    this.deviceError = Validators.isBlank(this.deviceId) ?
-      AppStrings.text(TextId.AddNestErrorDeviceId) : '';
+    this.nameError = Validators.isBlank(this.name) ? '请输入机巢名称' : '';
+    this.deviceError = Validators.isBlank(this.deviceId) ? '请输入设备 ID' : '';
     const longitude: number = Number(this.longitudeText.trim());
     const latitude: number = Number(this.latitudeText.trim());
     const invalid: boolean = Validators.isBlank(this.longitudeText) || Validators.isBlank(this.latitudeText) ||
       !isFinite(longitude) || !isFinite(latitude) ||
       longitude < AppConstants.MIN_LONGITUDE || longitude > AppConstants.MAX_LONGITUDE ||
       latitude < AppConstants.MIN_LATITUDE || latitude > AppConstants.MAX_LATITUDE;
-    this.coordinateError = invalid ? AppStrings.text(TextId.AddNestErrorCoordinate) : '';
+    this.coordinateError = invalid ? '请输入有效经纬度（如 108.94 / 34.34）' : '';
     if (this.nameError.length > 0 || this.deviceError.length > 0 || invalid) {
       return;
     }
@@ -56,12 +52,12 @@ export struct AddNestSheet {
         .onClick(() => this.onCancel())
 
       Column() {
-        Text(AppStrings.text(TextId.AddNestTitle))
+        Text('添加机巢')
           .width('100%')
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.scheme().textPrimary)
-        Text(AppStrings.text(TextId.AddNestSubtitle))
+        Text('录入设备名称、编号与 GPS 坐标')
           .width('100%')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
@@ -70,9 +66,9 @@ export struct AddNestSheet {
         Scroll() {
           Column() {
             AppTextField({
-              label: AppStrings.text(TextId.AddNestName),
+              label: '机巢名称',
               value: this.name,
-              placeholder: AppStrings.text(TextId.AddNestNamePlaceholder),
+              placeholder: '例如：无人机机巢-06',
               compact: true,
               maxLength: 32,
               errorText: this.nameError,
@@ -85,9 +81,9 @@ export struct AddNestSheet {
             Row().height(Dimens.GAP_MD)
 
             AppTextField({
-              label: AppStrings.text(TextId.AddNestDeviceId),
+              label: '设备 ID',
               value: this.deviceId,
-              placeholder: AppStrings.text(TextId.AddNestDeviceIdPlaceholder),
+              placeholder: '例如：DN-2026-06',
               compact: true,
               maxLength: 32,
               errorText: this.deviceError,
@@ -99,7 +95,7 @@ export struct AddNestSheet {
 
             Row().height(Dimens.GAP_MD)
 
-            Text(AppStrings.text(TextId.AddNestCoordinates))
+            Text('经度 / 纬度')
               .width('100%')
               .fontSize(Dimens.FONT_SMALL)
               .fontColor(this.scheme().textTertiary)
@@ -109,7 +105,7 @@ export struct AddNestSheet {
               Column() {
                 AppTextField({
                   value: this.longitudeText,
-                  placeholder: AppStrings.text(TextId.AddNestLongitude) + ' 108.94',
+                  placeholder: '经度 108.94',
                   compact: true,
                   maxLength: 12,
                   errorText: '',
@@ -124,7 +120,7 @@ export struct AddNestSheet {
               Column() {
                 AppTextField({
                   value: this.latitudeText,
-                  placeholder: AppStrings.text(TextId.AddNestLatitude) + ' 34.34',
+                  placeholder: '纬度 34.34',
                   compact: true,
                   maxLength: 12,
                   errorText: '',
@@ -154,7 +150,7 @@ export struct AddNestSheet {
         Row({ space: Dimens.GAP_SM }) {
           Column() {
             AppButton({
-              label: AppStrings.text(TextId.Cancel),
+              label: '取消',
               kind: ButtonKind.Secondary,
               compact: true,
               onTap: () => this.onCancel()
@@ -164,7 +160,7 @@ export struct AddNestSheet {
 
           Column() {
             AppButton({
-              label: AppStrings.text(TextId.AddNestAction),
+              label: '添加',
               kind: ButtonKind.Primary,
               compact: true,
               onTap: () => this.submit()

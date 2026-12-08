@@ -10,8 +10,6 @@ import { Account, Permission, Session, UserRole } from '../model/User';
 import { AppConstants } from '../common/AppConstants';
 import { Logger } from '../common/Logger';
 import { WindowStyler } from '../common/WindowStyler';
-import { AppStrings } from '../localization/AppStrings';
-import { TextId } from '../localization/TextId';
 import { AppRepository } from '../data/AppRepository';
 import { ColorScheme, schemeOf, ThemeMode, themeModeOf } from '../theme/AppTheme';
 import { AppToast } from '../components/AppToast';
@@ -229,7 +227,7 @@ struct Index {
     }
     this.syncData();
     const name: string = this.displayName.length > 0 ? this.displayName : this.username;
-    this.toast(AppStrings.format(TextId.WelcomeBack, name));
+    this.toast('欢迎回来，' + name);
     setTimeout(() => this.hideLogin(), 120);
     return result;
   }
@@ -257,7 +255,7 @@ struct Index {
     this.usersVisible = false;
     this.editAccountId = '';
     this.addNestVisible = false;
-    this.toast(AppStrings.text(TextId.ToastSignedOut));
+    this.toast('已退出登录');
     this.loginTimer = setTimeout(() => this.showLogin(), 260);
   }
 
@@ -268,22 +266,21 @@ struct Index {
     }
     if (this.signedIn) {
       this.syncData();
-      this.toast(AppStrings.text(TextId.SessionExpired));
+      this.toast('登录已过期，请重新登录');
       this.showLogin();
       return false;
     }
     this.showLogin();
-    this.toast(AppStrings.text(TextId.LockedTitle));
+    this.toast('登录后查看机巢数据');
     return false;
   }
 
-  private requirePermission(permission: Permission, labelId: TextId): boolean {
+  private requirePermission(permission: Permission, label: string): boolean {
     if (!this.ensureSignedIn()) {
       return false;
     }
     if (!this.repository.hasPermission(permission)) {
-      this.toast(AppStrings.format(TextId.ToastNoPermission,
-        AppStrings.text(labelId)));
+      this.toast('无权访问' + label + '，该功能仅管理员可用');
       return false;
     }
     return true;
@@ -312,25 +309,25 @@ struct Index {
   }
 
   private openAddNest(): void {
-    if (!this.requirePermission(Permission.Config, TextId.MenuAddNest)) {
+    if (!this.requirePermission(Permission.Config, '添加机巢')) {
       return;
     }
     this.addNestVisible = true;
   }
 
   private submitNest(name: string, deviceId: string, longitude: number, latitude: number): void {
-    if (!this.requirePermission(Permission.Config, TextId.MenuAddNest)) {
+    if (!this.requirePermission(Permission.Config, '添加机巢')) {
       this.addNestVisible = false;
       return;
     }
     this.repository.addNest(name, deviceId, longitude, latitude);
     this.addNestVisible = false;
     this.syncData();
-    this.toast(AppStrings.text(TextId.ToastNestAdded));
+    this.toast('机巢已添加，等待设备上线');
   }
 
   private runCommand(command: NestCommand): void {
-    if (!this.requirePermission(Permission.Control, TextId.DetailControl)) {
+    if (!this.requirePermission(Permission.Control, '远程控制')) {
       return;
     }
     const nest: Nest | null = this.repository.findNest(this.detailNestId);
@@ -343,15 +340,15 @@ struct Index {
     }
     if (nest.mode === WorkMode.Auto) {
       this.getUIContext().showAlertDialog({
-        title: AppStrings.text(TextId.DetailAutoConfirmTitle),
-        message: AppStrings.text(TextId.DetailAutoConfirmMessage),
+        title: '切换为手动模式',
+        message: '当前为 AUTO 模式，手动下发指令将切换为 MANUAL，是否继续？',
         primaryButton: {
-          value: AppStrings.text(TextId.Cancel),
+          value: '取消',
           action: () => {
           }
         },
         secondaryButton: {
-          value: AppStrings.text(TextId.Confirm),
+          value: '确定',
           fontColor: this.scheme().accent,
           action: () => this.executeCommand(command)
         }
@@ -368,15 +365,15 @@ struct Index {
    */
   private confirmEmergencyStop(command: NestCommand): void {
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(TextId.DetailEmergencyConfirmTitle),
-      message: AppStrings.text(TextId.DetailEmergencyConfirmMessage),
+      title: '确认执行急停？',
+      message: '急停会立即中断机巢当前动作，请确认现场安全后再执行。',
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel),
+        value: '取消',
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.DetailEmergencyConfirmAction),
+        value: '确认急停',
         fontColor: this.scheme().danger,
         action: () => this.executeCommand(command)
       }
@@ -387,31 +384,31 @@ struct Index {
     const nestId: string = this.detailNestId;
     const requestId: string = 'CMD-' + Date.now().toString().slice(-6);
     this.commandResultIsError = false;
-    this.commandResult = AppStrings.format(TextId.DetailPending, requestId);
+    this.commandResult = '指令下发中（请求 ID：' + requestId + '）…';
     setTimeout(() => {
       const success: boolean = this.repository.executeCommand(nestId, command);
       if (!success) {
         if (this.detailNestId === nestId) {
-          this.commandResult = AppStrings.text(TextId.DetailFailed);
+          this.commandResult = '指令下发失败，请稍后重试';
           this.commandResultIsError = true;
         }
         return;
       }
       this.syncData();
       if (this.detailNestId === nestId) {
-        this.commandResult = AppStrings.text(TextId.DetailSuccess);
+        this.commandResult = '执行成功 · 设备回执已收到';
       }
     }, 750);
   }
 
   private deleteNests(nestIds: string[]): void {
-    if (!this.requirePermission(Permission.Config, TextId.MenuSelectDelete)) {
+    if (!this.requirePermission(Permission.Config, '多选删除')) {
       return;
     }
     const removed: number = this.repository.deleteNests(nestIds);
     if (removed > 0) {
       this.syncData();
-      this.toast(AppStrings.format(TextId.ToastNestsDeleted, removed.toString()));
+      this.toast('已删除 ' + removed.toString() + ' 个机巢');
     }
   }
 
@@ -421,13 +418,12 @@ struct Index {
     }
     const result = this.repository.runSelfCheck();
     this.syncData();
-    this.toast(AppStrings.format(TextId.ToastSelfCheck, result.deviceCount.toString(),
-      result.alarmCount.toString()));
+    this.toast('自检完成：' + result.deviceCount.toString() + ' 台设备，' + result.alarmCount.toString() + ' 台告警');
   }
 
   private refresh(): void {
     this.syncData();
-    this.toast(AppStrings.text(TextId.ToastSynced));
+    this.toast('数据已同步');
   }
 
   /* ---------------- 告警 ---------------- */
@@ -438,8 +434,7 @@ struct Index {
     }
     const count: number = this.repository.markAllAlertsRead();
     this.syncData();
-    this.toast(count > 0 ? AppStrings.text(TextId.ToastAllRead) :
-      AppStrings.text(TextId.ToastNoUnread));
+    this.toast(count > 0 ? '已全部标记为已读' : '没有未读告警');
   }
 
   private markAlertRead(alertId: string): void {
@@ -461,20 +456,20 @@ struct Index {
   }
 
   private deleteAlerts(alertIds: string[]): void {
-    if (!this.requirePermission(Permission.Config, TextId.MenuSelectDelete)) {
+    if (!this.requirePermission(Permission.Config, '多选删除')) {
       return;
     }
     const removed: number = this.repository.deleteAlerts(alertIds);
     if (removed > 0) {
       this.syncData();
-      this.toast(AppStrings.format(TextId.ToastAlertsDeleted, removed.toString()));
+      this.toast('已删除 ' + removed.toString() + ' 条告警');
     }
   }
 
   /* ---------------- 日志 / 用户 ---------------- */
 
   private openLogs(): void {
-    if (!this.requirePermission(Permission.Audit, TextId.ProfileAuditLogs)) {
+    if (!this.requirePermission(Permission.Audit, '后台日志')) {
       return;
     }
     this.logs = this.repository.listLogs();
@@ -483,27 +478,27 @@ struct Index {
 
   private clearLogs(): void {
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(TextId.LogsClearConfirmTitle),
-      message: AppStrings.text(TextId.LogsClearConfirmMessage),
+      title: '清空日志',
+      message: '确定清空全部日志记录吗？',
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel),
+        value: '取消',
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.LogsClear),
+        value: '清空',
         fontColor: this.scheme().danger,
         action: () => {
           this.repository.clearLogs();
           this.logs = this.repository.listLogs();
-          this.toast(AppStrings.text(TextId.ToastLogsCleared));
+          this.toast('日志已清空');
         }
       }
     });
   }
 
   private openUsers(): void {
-    if (!this.requirePermission(Permission.ManageUsers, TextId.ProfileUsers)) {
+    if (!this.requirePermission(Permission.ManageUsers, '用户管理')) {
       return;
     }
     this.accounts = this.repository.listAccounts();
@@ -517,7 +512,7 @@ struct Index {
     }
     this.syncData();
     this.editAccountId = '';
-    this.toast(AppStrings.text(TextId.ToastAccountSaved));
+    this.toast('账号信息已保存');
     return result;
   }
 
@@ -582,10 +577,10 @@ struct Index {
 
   private showAbout(): void {
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(TextId.ProfileAboutTitle),
-      message: AppStrings.text(TextId.ProfileAboutMessage),
+      title: '关于系统',
+      message: '无人机机巢管控系统\n版本：v2.2.0\n技术栈：ArkTS / ArkUI · HarmonyOS',
       confirm: {
-        value: AppStrings.text(TextId.Ok),
+        value: '知道了',
         action: () => {
         }
       }

@@ -3,8 +3,6 @@ import {
   formatReading,
   lidText
 } from '../../common/Formatters';
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { Nest, NestStatus } from '../../model/Nest';
 import { LocateResult, MapCameraController } from '../../viewmodel/MapCameraController';
 import { MapMarker, projectNests } from '../../viewmodel/MapProjection';
@@ -68,7 +66,7 @@ export struct MapTab {
       this.camera.recenter();
       return;
     }
-    this.onToast(AppStrings.text(this.usingAmap() ? TextId.MapLoading : TextId.MapRecenter));
+    this.onToast(this.usingAmap() ? '高德地图加载中…' : '已回到示意地图中心');
   }
 
   /** 放大一级。 */
@@ -77,7 +75,7 @@ export struct MapTab {
       this.camera.zoomIn();
       return;
     }
-    this.onToast(AppStrings.text(this.usingAmap() ? TextId.MapLoading : TextId.MapZoomIn));
+    this.onToast(this.usingAmap() ? '高德地图加载中…' : '示意地图：放大请配置高德 Key');
   }
 
   /** 缩小一级。 */
@@ -86,7 +84,7 @@ export struct MapTab {
       this.camera.zoomOut();
       return;
     }
-    this.onToast(AppStrings.text(this.usingAmap() ? TextId.MapLoading : TextId.MapZoomOut));
+    this.onToast(this.usingAmap() ? '高德地图加载中…' : '示意地图：缩小请配置高德 Key');
   }
 
   /** 定位到设备当前位置。 */
@@ -95,7 +93,7 @@ export struct MapTab {
       this.camera.locate();
       return;
     }
-    this.onToast(AppStrings.text(this.usingAmap() ? TextId.MapLoading : TextId.MapLocateUnavailable));
+    this.onToast(this.usingAmap() ? '高德地图加载中…' : '未配置高德 Key，暂时无法定位');
   }
 
   /**
@@ -106,7 +104,7 @@ export struct MapTab {
       return;
     }
     this.satellite = !this.satellite;
-    this.onToast(AppStrings.text(this.satellite ? TextId.MapSatelliteOn : TextId.MapSatelliteOff));
+    this.onToast(this.satellite ? '已切换卫星图' : '已切换标准地图');
   }
 
   /**
@@ -118,7 +116,8 @@ export struct MapTab {
     if (result === LocateResult.Success) {
       return;
     }
-    this.onToast(AppStrings.text(result === LocateResult.Denied ? TextId.MapLocateDenied : TextId.MapLocateFailed));
+    this.onToast(result === LocateResult.Denied ?
+      '未获得定位权限，请在系统设置中允许本应用使用定位' : '定位失败，请检查系统定位服务是否开启');
   }
 
   /** 选中机巢：高德地图模式下同时把相机移到该机巢。 */
@@ -325,7 +324,7 @@ export struct MapTab {
 
       Row({ space: Dimens.GAP_SM }) {
         this.mapAction($r('sys.symbol.arrow_down_right_and_arrow_up_left'), () => this.fullscreen = false)
-        Text(AppStrings.text(TextId.TitleMap))
+        Text('机巢地图')
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().textSecondary)
           .padding({ left: 10, right: 10, top: 6, bottom: 6 })
@@ -361,12 +360,12 @@ export struct MapTab {
         SymbolGlyph($r('sys.symbol.list_bullet'))
           .fontSize(Dimens.FONT_BODY)
           .fontColor([this.scheme().accent])
-        Text(AppStrings.text(TextId.MapNestList))
+        Text('机巢列表')
           .fontSize(Dimens.FONT_TITLE)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.scheme().textPrimary)
           .layoutWeight(1)
-        Text(AppStrings.format(TextId.MapNestCount, this.nests.length.toString()))
+        Text(this.nests.length.toString() + ' 台')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
         SymbolGlyph(this.listExpanded ? $r('sys.symbol.chevron_down') : $r('sys.symbol.chevron_up'))
@@ -379,7 +378,7 @@ export struct MapTab {
 
       if (this.listExpanded) {
         if (this.nests.length === 0) {
-          Text(AppStrings.text(TextId.MapNestListEmpty))
+          Text('暂无机巢')
             .width('100%')
             .fontSize(Dimens.FONT_SMALL)
             .fontColor(this.scheme().textTertiary)
@@ -480,16 +479,16 @@ export struct MapTab {
       .margin({ top: Dimens.GAP_MD })
 
       Row() {
-        this.legendItem(NestStatus.Online, AppStrings.text(TextId.MapLegendOnline))
-        this.legendItem(NestStatus.Alarm, AppStrings.text(TextId.MapLegendAlarm))
-        this.legendItem(NestStatus.Charging, AppStrings.text(TextId.MapLegendCharging))
-        this.legendItem(NestStatus.Offline, AppStrings.text(TextId.MapLegendOffline))
+        this.legendItem(NestStatus.Online, '在线')
+        this.legendItem(NestStatus.Alarm, '告警')
+        this.legendItem(NestStatus.Charging, '充电中')
+        this.legendItem(NestStatus.Offline, '离线')
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
       .margin({ top: Dimens.GAP_MD, bottom: Dimens.GAP_LG })
 
-      Text(AppStrings.text(TextId.MapNearby))
+      Text('附近机巢')
         .width('100%')
         .fontSize(Dimens.FONT_SMALL)
         .fontWeight(FontWeight.Bold)
@@ -523,7 +522,8 @@ export struct MapTab {
       }
       .width('100%')
 
-      Text(AppStrings.text(this.usingAmap() ? TextId.MapAmapNote : TextId.MapNote))
+      Text(this.usingAmap() ? '底图由高德地图提供 · 机巢按经纬度实时打点' :
+        '未配置高德 Key，当前为内置示意地图，标记按经纬度排布。')
         .width('100%')
         .fontSize(Dimens.FONT_CAPTION)
         .fontColor(this.scheme().textTertiary)
@@ -555,14 +555,14 @@ export struct MapTab {
       .width('100%')
 
       Text(nest.address + ' · ' + formatReading(nest.temperature, 1) + '℃ · ' +
-        AppStrings.text(TextId.DetailSensorLid) + ' ' + lidText(nest.lid))
+        '舱盖 ' + lidText(nest.lid))
         .width('100%')
         .fontSize(Dimens.FONT_CAPTION)
         .fontColor(this.scheme().textTertiary)
         .margin({ top: 5 })
 
       Row() {
-        Text(AppStrings.text(TextId.MapViewDetail))
+        Text('查看详情')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().onAccent)
           .padding({ left: 10, right: 10, top: 5, bottom: 5 })

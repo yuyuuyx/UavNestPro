@@ -1,5 +1,3 @@
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { AlertRecord } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
 import { UserRole } from '../../model/User';
@@ -111,28 +109,28 @@ export struct MainShell {
 
   private title(): string {
     if (this.activeTab === MainTab.Map) {
-      return AppStrings.text(TextId.TitleMap);
+      return '机巢地图';
     }
     if (this.activeTab === MainTab.Alerts) {
-      return AppStrings.text(TextId.TitleAlerts);
+      return '告警中心';
     }
     if (this.activeTab === MainTab.Profile) {
-      return AppStrings.text(TextId.TitleProfile);
+      return '我的';
     }
-    return AppStrings.text(TextId.TitleHome);
+    return '无人机机巢';
   }
 
   private subtitle(): string {
     if (this.activeTab === MainTab.Map) {
-      return AppStrings.text(TextId.SubtitleMap);
+      return '设备分布 · 实时定位';
     }
     if (this.activeTab === MainTab.Alerts) {
-      return AppStrings.text(TextId.SubtitleAlerts);
+      return '事件订阅 · 时间线';
     }
     if (this.activeTab === MainTab.Profile) {
-      return AppStrings.text(this.signedIn ? TextId.SubtitleProfile : TextId.SubtitleProfileGuest);
+      return this.signedIn ? '账号与设置' : '未登录 · 点击登录';
     }
-    return AppStrings.text(TextId.SubtitleHome);
+    return 'MQTT 已连接';
   }
 
   private isSelected(itemId: string): boolean {
@@ -172,22 +170,22 @@ export struct MainShell {
 
   private confirmDeleteSelected(): void {
     if (this.selectedIds.length === 0) {
-      this.onToast(AppStrings.text(TextId.SelectNothing));
+      this.onToast('请先选择要删除的条目');
       return;
     }
     const count: string = this.selectedIds.length.toString();
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteAlertTitle :
-        TextId.SelectDeleteNestTitle),
-      message: AppStrings.format(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteAlertMessage :
-        TextId.SelectDeleteNestMessage, count),
+      title: this.activeTab === MainTab.Alerts ? '删除告警' : '删除机巢',
+      message: this.activeTab === MainTab.Alerts ?
+        '确定删除选中的 ' + count + ' 条告警吗？删除后不可恢复。' :
+        '确定删除选中的 ' + count + ' 个机巢吗？删除后不可恢复。',
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel),
+        value: '取消',
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.SelectDelete),
+        value: '删除',
         fontColor: this.scheme().danger,
         action: () => this.deleteSelected()
       }
@@ -206,22 +204,19 @@ export struct MainShell {
 
   private confirmDeleteOne(itemId: string): void {
     if (!this.canConfigure()) {
-      this.onToast(AppStrings.format(TextId.ToastNoPermission,
-        AppStrings.text(TextId.MenuSelectDelete)));
+      this.onToast('无权访问多选删除，该功能仅管理员可用');
       return;
     }
     this.getUIContext().showAlertDialog({
-      title: AppStrings.text(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteAlertTitle :
-        TextId.SelectDeleteNestTitle),
-      message: AppStrings.text(this.activeTab === MainTab.Alerts ? TextId.SelectDeleteOneAlert :
-        TextId.SelectDeleteOneNest),
+      title: this.activeTab === MainTab.Alerts ? '删除告警' : '删除机巢',
+      message: this.activeTab === MainTab.Alerts ? '确定删除这条告警吗？' : '确定删除该机巢吗？删除后不可恢复。',
       primaryButton: {
-        value: AppStrings.text(TextId.Cancel),
+        value: '取消',
         action: () => {
         }
       },
       secondaryButton: {
-        value: AppStrings.text(TextId.SelectDelete),
+        value: '删除',
         fontColor: this.scheme().danger,
         action: () => {
           if (this.activeTab === MainTab.Alerts) {
@@ -249,7 +244,7 @@ export struct MainShell {
   headerActions() {
     if (this.selectMode) {
       Row({ space: Dimens.GAP_SM }) {
-        Text(AppStrings.text(TextId.SelectCancel))
+        Text('取消')
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().textSecondary)
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
@@ -335,11 +330,11 @@ export struct MainShell {
       .borderRadius(36)
       .backgroundColor(this.scheme().accentSoft)
 
-      Text(AppStrings.text(TextId.LockedTitle))
+      Text('登录后查看机巢数据')
         .fontSize(15)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.scheme().textPrimary)
-      Text(AppStrings.text(TextId.LockedDescription))
+      Text('设备监控、告警提醒与远程控制需要登录后使用')
         .fontSize(Dimens.FONT_SMALL)
         .fontColor(this.scheme().textTertiary)
         .textAlign(TextAlign.Center)
@@ -347,7 +342,7 @@ export struct MainShell {
 
       Column() {
         AppButton({
-          label: AppStrings.text(TextId.LockedSignIn),
+          label: '立即登录',
           kind: ButtonKind.Primary,
           onTap: () => this.onSignIn()
         })
@@ -397,29 +392,29 @@ export struct MainShell {
           .margin({ top: 8, bottom: Dimens.GAP_SM })
 
         if (this.activeTab === MainTab.Alerts) {
-          this.menuRow($r('sys.symbol.checkmark_circle'), AppStrings.text(TextId.MenuMarkAllRead),
+          this.menuRow($r('sys.symbol.checkmark_circle'), '全部标记已读',
             false, () => this.markAllRead())
           if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.trash'), AppStrings.text(TextId.MenuSelectDelete),
+            this.menuRow($r('sys.symbol.trash'), '多选删除',
               true, () => this.enterSelectMode())
           }
         } else {
           if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.plus'), AppStrings.text(TextId.MenuAddNest),
+            this.menuRow($r('sys.symbol.plus'), '添加机巢',
               false, () => {
                 this.menuVisible = false;
                 this.onAddNest();
               })
           }
-          this.menuRow($r('sys.symbol.magnifyingglass'), AppStrings.text(TextId.MenuSearchNest),
+          this.menuRow($r('sys.symbol.magnifyingglass'), '搜索机巢',
             false, () => this.openSearch())
           if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.trash'), AppStrings.text(TextId.MenuSelectDelete),
+            this.menuRow($r('sys.symbol.trash'), '多选删除',
               true, () => this.enterSelectMode())
           }
         }
 
-        Text(AppStrings.text(TextId.MenuCancel))
+        Text('取消')
           .width('100%')
           .height(52)
           .textAlign(TextAlign.Center)
@@ -479,10 +474,10 @@ export struct MainShell {
   @Builder
   dock() {
     Row({ space: 2 }) {
-      this.dockItem(MainTab.Home, AppStrings.text(TextId.TabHome), $r('sys.symbol.house'))
-      this.dockItem(MainTab.Map, AppStrings.text(TextId.TabMap), $r('sys.symbol.map'))
-      this.dockItem(MainTab.Alerts, AppStrings.text(TextId.TabAlerts), $r('sys.symbol.bell'))
-      this.dockItem(MainTab.Profile, AppStrings.text(TextId.TabProfile),
+      this.dockItem(MainTab.Home, '首页', $r('sys.symbol.house'))
+      this.dockItem(MainTab.Map, '地图', $r('sys.symbol.map'))
+      this.dockItem(MainTab.Alerts, '告警', $r('sys.symbol.bell'))
+      this.dockItem(MainTab.Profile, '我的',
         $r('sys.symbol.person_2'))
     }
     .padding({ left: 8, right: 8, top: 6, bottom: 6 })

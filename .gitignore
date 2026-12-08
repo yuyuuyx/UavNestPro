@@ -17,3 +17,6 @@
 # IDE
 .idea/
 .DS_Store
+
+# 本地临时备份
+/.backup_*/

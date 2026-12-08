@@ -7,8 +7,6 @@ import {
   lidText,
   workModeText
 } from '../../common/Formatters';
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { NestCommand } from '../../model/Command';
 import { LidState, Nest } from '../../model/Nest';
 import { Dimens } from '../../theme/Dimens';
@@ -79,14 +77,14 @@ export struct NestDetailPage {
           Row({ space: Dimens.GAP_SM }) {
             SensorTile({
               symbol: $r('sys.symbol.thermometer'),
-              label: AppStrings.text(TextId.DetailSensorTemperature),
+              label: '温度',
               value: formatReading(this.nest.temperature, 1),
               unit: '℃',
               accent: this.scheme().statusAlarm
             })
             SensorTile({
               symbol: $r('sys.symbol.drop'),
-              label: AppStrings.text(TextId.DetailSensorHumidity),
+              label: '湿度',
               value: formatReading(this.nest.humidity),
               unit: '%',
               accent: this.scheme().accent
@@ -97,7 +95,7 @@ export struct NestDetailPage {
           Row({ space: Dimens.GAP_SM }) {
             SensorTile({
               symbol: $r('sys.symbol.lightbulb'),
-              label: AppStrings.text(TextId.DetailSensorIlluminance),
+              label: '光照',
               value: formatReading(this.nest.illuminance),
               unit: 'lx',
               accent: this.scheme().statusCharging
@@ -105,7 +103,7 @@ export struct NestDetailPage {
             SensorTile({
               symbol: this.nest.lid === LidState.Open ? $r('sys.symbol.doors_and_windows_open') :
                 $r('sys.symbol.doors_and_windows_closed'),
-              label: AppStrings.text(TextId.DetailSensorLid),
+              label: '舱盖',
               value: lidText(this.nest.lid),
               accent: this.scheme().info
             })
@@ -116,13 +114,13 @@ export struct NestDetailPage {
           Row({ space: Dimens.GAP_SM }) {
             SensorTile({
               symbol: $r('sys.symbol.bolt'),
-              label: AppStrings.text(TextId.DetailSensorCharging) + ' · ' + formatBattery(this.nest.battery),
+              label: '充电 · ' + formatBattery(this.nest.battery),
               value: chargingText(this.nest.charging),
               accent: this.scheme().statusOnline
             })
             SensorTile({
               symbol: $r('sys.symbol.location_up'),
-              label: AppStrings.text(TextId.DetailSensorCoordinates),
+              label: '坐标',
               value: formatCoordinate(this.nest.longitude) + ', ' + formatCoordinate(this.nest.latitude),
               accent: this.scheme().sensorViolet,
               smallValue: true
@@ -132,12 +130,10 @@ export struct NestDetailPage {
           .margin({ top: Dimens.GAP_SM })
 
           Column({ space: Dimens.GAP_MD }) {
-            this.infoRow(AppStrings.text(TextId.DetailAddress), this.nest.address)
-            this.infoRow(AppStrings.text(TextId.DetailDeviceId), this.nest.deviceId)
-            this.infoRow(AppStrings.text(TextId.DetailMode),
-              workModeText(this.nest.mode))
-            this.infoRow(AppStrings.text(TextId.DetailUpdated),
-              formatRelativeTime(this.nest.updatedAt))
+            this.infoRow('安装地址', this.nest.address)
+            this.infoRow('设备编号', this.nest.deviceId)
+            this.infoRow('运行模式', workModeText(this.nest.mode))
+            this.infoRow('更新时间', formatRelativeTime(this.nest.updatedAt))
           }
           .width('100%')
           .padding(Dimens.GAP_MD)
@@ -145,7 +141,7 @@ export struct NestDetailPage {
           .backgroundColor(this.scheme().surfaceMuted)
           .margin({ top: Dimens.GAP_MD })
 
-          Text(AppStrings.text(TextId.DetailControl))
+          Text('远程控制')
             .width('100%')
             .fontSize(Dimens.FONT_BODY)
             .fontWeight(FontWeight.Bold)
@@ -153,20 +149,20 @@ export struct NestDetailPage {
             .margin({ top: Dimens.GAP_LG, bottom: Dimens.GAP_MD })
 
           Row({ space: Dimens.GAP_SM }) {
-            this.commandButton(TextId.CommandOpenLid, NestCommand.OpenLid, false)
-            this.commandButton(TextId.CommandCloseLid, NestCommand.CloseLid, false)
+            this.commandButton('开舱', NestCommand.OpenLid, false)
+            this.commandButton('关舱', NestCommand.CloseLid, false)
           }
           .width('100%')
 
           Row({ space: Dimens.GAP_SM }) {
-            this.commandButton(TextId.CommandStartCharging, NestCommand.StartCharging, false)
-            this.commandButton(TextId.CommandStopCharging, NestCommand.StopCharging, false)
+            this.commandButton('开始充电', NestCommand.StartCharging, false)
+            this.commandButton('停止充电', NestCommand.StopCharging, false)
           }
           .width('100%')
           .margin({ top: Dimens.GAP_SM })
 
           Row() {
-            this.commandButton(TextId.CommandEmergencyStop, NestCommand.EmergencyStop, true)
+            this.commandButton('急停', NestCommand.EmergencyStop, true)
           }
           .width('100%')
           .margin({ top: Dimens.GAP_SM })
@@ -180,7 +176,7 @@ export struct NestDetailPage {
               .padding({ top: Dimens.GAP_SM })
           }
 
-          Text(AppStrings.text(TextId.DetailNote))
+          Text('指令通过 MQTT 下发，设备回执后自动刷新状态')
             .width('100%')
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
@@ -219,9 +215,9 @@ export struct NestDetailPage {
   }
 
   @Builder
-  commandButton(textId: TextId, command: NestCommand, danger: boolean) {
+  commandButton(label: string, command: NestCommand, danger: boolean) {
     Row() {
-      Text(AppStrings.text(textId))
+      Text(label)
         .fontSize(Dimens.FONT_BODY)
         .fontColor(danger ? this.scheme().danger : this.scheme().textSecondary)
     }

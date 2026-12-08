@@ -1,6 +1,4 @@
 import { roleText } from '../../common/Formatters';
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { Account, UserRole } from '../../model/User';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
@@ -33,11 +31,11 @@ export struct UsersPage {
           onTap: () => this.onBack()
         })
         Column() {
-          Text(AppStrings.text(TextId.UsersTitle))
+          Text('用户管理')
             .fontSize(24)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.scheme().textPrimary)
-          Text(AppStrings.format(TextId.UsersCount, this.users.length.toString()))
+          Text('共 ' + this.users.length.toString() + ' 个账号')
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 4 })
@@ -51,7 +49,7 @@ export struct UsersPage {
 
       if (this.users.length === 0) {
         EmptyState({
-          message: AppStrings.text(TextId.UsersEmpty),
+          message: '暂无账号',
           symbol: $r('sys.symbol.person_2')
         })
       } else {
@@ -83,7 +81,7 @@ export struct UsersPage {
                       .backgroundColor(account.role === UserRole.Admin ? this.scheme().accentSoft :
                         this.scheme().surfaceMuted)
                   }
-                  Text(AppStrings.text(TextId.UsersPasswordHidden) + ' · ' +
+                  Text('密码已隐藏 · ' +
                     (account.displayName.length > 0 ? account.displayName : roleText(account.role)))
                     .fontSize(Dimens.FONT_CAPTION)
                     .fontColor(this.scheme().textTertiary)
@@ -92,7 +90,7 @@ export struct UsersPage {
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
 
-                Text(AppStrings.text(TextId.UsersEdit))
+                Text('修改')
                   .fontSize(Dimens.FONT_CAPTION)
                   .fontColor(this.scheme().accent)
                   .padding({ left: 12, right: 12, top: 6, bottom: 6 })
@@ -114,7 +112,7 @@ export struct UsersPage {
         .edgeEffect(EdgeEffect.Spring)
       }
 
-      Text(AppStrings.text(TextId.UsersFooter))
+      Text('演示数据仅保存在本机；正式项目应使用服务端鉴权与密码哈希。')
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(Dimens.FONT_CAPTION)

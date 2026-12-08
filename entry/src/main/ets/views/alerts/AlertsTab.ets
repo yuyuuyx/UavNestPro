@@ -1,5 +1,3 @@
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { AlertRecord, AlertState } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
 import { Dimens } from '../../theme/Dimens';
@@ -85,19 +83,19 @@ export struct AlertsTab {
     Column() {
       Row({ space: 18 }) {
         FilterChip({
-          label: AppStrings.text(TextId.AlertsFilterAll),
+          label: '全部',
           count: this.alerts.length,
           active: this.filter === AlertFilter.All,
           onTap: () => this.filter = AlertFilter.All
         })
         FilterChip({
-          label: AppStrings.text(TextId.AlertsFilterPending),
+          label: '未处理',
           count: this.countOf(AlertState.Pending),
           active: this.filter === AlertFilter.Pending,
           onTap: () => this.filter = AlertFilter.Pending
         })
         FilterChip({
-          label: AppStrings.text(TextId.AlertsFilterDone),
+          label: '已处理',
           count: this.countOf(AlertState.Done),
           active: this.filter === AlertFilter.Done,
           onTap: () => this.filter = AlertFilter.Done
@@ -108,7 +106,7 @@ export struct AlertsTab {
 
       if (this.visibleAlerts().length === 0) {
         EmptyState({
-          message: AppStrings.text(TextId.AlertsEmpty),
+          message: '暂无告警记录',
           symbol: $r('sys.symbol.bell')
         })
       } else {

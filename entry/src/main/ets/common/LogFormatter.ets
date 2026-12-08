@@ -1,12 +1,10 @@
-import { AppStrings } from '../localization/AppStrings';
-import { TextId } from '../localization/TextId';
 import { AuditLog, LogKind } from '../model/AuditLog';
 import { alertTypeOf } from '../model/Alert';
 import { roleOf } from '../model/User';
 import { ColorScheme } from '../theme/AppTheme';
 import { alertTypeText, commandText, roleText } from './Formatters';
 
-/** 审计日志的本地化展示。 */
+/** 审计日志的展示文案。 */
 export class LogFormatter {
   /**
    * 日志标题。
@@ -16,48 +14,48 @@ export class LogFormatter {
    */
   static action(log: AuditLog): string {
     if (log.kind === LogKind.LoginFailed) {
-      return AppStrings.text(TextId.LogActionLoginFailed);
+      return '登录失败';
     }
     if (log.kind === LogKind.LoginSucceeded) {
-      return AppStrings.text(TextId.LogActionLoginSucceeded);
+      return '登录成功';
     }
     if (log.kind === LogKind.Registered) {
-      return AppStrings.text(TextId.LogActionRegistered);
+      return '用户注册';
     }
     if (log.kind === LogKind.AccountUpdated) {
-      return AppStrings.text(TextId.LogActionAccountUpdated);
+      return '账号修改';
     }
     if (log.kind === LogKind.SignedOut) {
-      return AppStrings.text(TextId.LogActionSignedOut);
+      return '退出登录';
     }
     if (log.kind === LogKind.LogsCleared) {
-      return AppStrings.text(TextId.LogActionLogsCleared);
+      return '日志清空';
     }
     if (log.kind === LogKind.NestAdded) {
-      return AppStrings.text(TextId.LogActionNestAdded);
+      return '添加机巢';
     }
     if (log.kind === LogKind.NestDeleted) {
-      return AppStrings.text(TextId.LogActionNestDeleted);
+      return '删除机巢';
     }
     if (log.kind === LogKind.AlertsDeleted) {
-      return AppStrings.text(TextId.LogActionAlertsDeleted);
+      return '删除告警';
     }
     if (log.kind === LogKind.AlertRead) {
-      return AppStrings.text(TextId.LogActionAlertRead);
+      return '告警已读';
     }
     if (log.kind === LogKind.AlertHandled) {
-      return AppStrings.text(TextId.LogActionAlertHandled);
+      return '告警处理';
     }
     if (log.kind === LogKind.AlertsAllRead) {
-      return AppStrings.text(TextId.LogActionAlertsAllRead);
+      return '全部已读';
     }
     if (log.kind === LogKind.SelfCheck) {
-      return AppStrings.text(TextId.LogActionSelfCheck);
+      return '一键自检';
     }
     if (log.kind === LogKind.CommandExecuted) {
-      return AppStrings.text(TextId.LogActionCommandExecuted);
+      return '远程控制';
     }
-    return AppStrings.text(TextId.LogActionSystemStarted);
+    return '系统启动';
   }
 
   /**
@@ -69,58 +67,53 @@ export class LogFormatter {
   static detail(log: AuditLog): string {
     if (log.kind === LogKind.LoginFailed) {
       if (log.secondArgument === 'notFound') {
-        return AppStrings.format(TextId.LogDetailLoginNotFound, log.firstArgument);
+        return '账号 ' + log.firstArgument + ' 不存在';
       }
       if (log.secondArgument === 'locked') {
-        return AppStrings.format(TextId.LogDetailLoginLocked, log.firstArgument);
+        return '账号 ' + log.firstArgument + ' 因多次失败被临时锁定';
       }
-      return AppStrings.format(TextId.LogDetailLoginWrongPassword, log.firstArgument);
+      return '账号 ' + log.firstArgument + ' 密码错误';
     }
     if (log.kind === LogKind.LoginSucceeded) {
-      return AppStrings.format(TextId.LogDetailLoginSucceeded, log.firstArgument,
-        roleText(roleOf(log.secondArgument)));
+      return log.firstArgument + ' 登录成功（' + roleText(roleOf(log.secondArgument)) + '）';
     }
     if (log.kind === LogKind.Registered) {
-      return AppStrings.format(TextId.LogDetailRegistered, log.firstArgument);
+      return '新用户 ' + log.firstArgument + ' 注册成功';
     }
     if (log.kind === LogKind.AccountUpdated) {
-      return AppStrings.format(TextId.LogDetailAccountUpdated, log.firstArgument,
-        LogFormatter.changes(log.secondArgument));
+      return '账号 ' + log.firstArgument + ' 已更新（' + LogFormatter.changes(log.secondArgument) + '）';
     }
     if (log.kind === LogKind.SignedOut) {
-      return AppStrings.format(TextId.LogDetailSignedOut, log.firstArgument);
+      return '用户 ' + log.firstArgument + ' 主动退出登录';
     }
     if (log.kind === LogKind.LogsCleared) {
-      return AppStrings.text(TextId.LogDetailLogsCleared);
+      return '管理员清空了历史日志';
     }
     if (log.kind === LogKind.NestAdded) {
-      return AppStrings.format(TextId.LogDetailNestAdded, log.firstArgument, log.secondArgument);
+      return '新增机巢 ' + log.firstArgument + '（' + log.secondArgument + '）';
     }
     if (log.kind === LogKind.NestDeleted) {
-      return AppStrings.format(TextId.LogDetailNestDeleted, log.firstArgument);
+      return '删除 ' + log.firstArgument + ' 个机巢';
     }
     if (log.kind === LogKind.AlertsDeleted) {
-      return AppStrings.format(TextId.LogDetailAlertsDeleted, log.firstArgument);
+      return '删除 ' + log.firstArgument + ' 条告警';
     }
     if (log.kind === LogKind.AlertRead) {
-      return AppStrings.format(TextId.LogDetailAlertRead, log.firstArgument,
-        alertTypeText(alertTypeOf(log.secondArgument)));
+      return log.firstArgument + ' · ' + alertTypeText(alertTypeOf(log.secondArgument)) + ' 标记已读';
     }
     if (log.kind === LogKind.AlertHandled) {
-      return AppStrings.format(TextId.LogDetailAlertHandled, log.firstArgument,
-        alertTypeText(alertTypeOf(log.secondArgument)));
+      return log.firstArgument + ' · ' + alertTypeText(alertTypeOf(log.secondArgument)) + ' 处理完成';
     }
     if (log.kind === LogKind.AlertsAllRead) {
-      return AppStrings.format(TextId.LogDetailAlertsAllRead, log.firstArgument);
+      return '全部告警标记已读（' + log.firstArgument + ' 条）';
     }
     if (log.kind === LogKind.SelfCheck) {
-      return AppStrings.format(TextId.LogDetailSelfCheck, log.firstArgument, log.secondArgument);
+      return '巡检 ' + log.firstArgument + ' 台设备，发现 ' + log.secondArgument + ' 台告警';
     }
     if (log.kind === LogKind.CommandExecuted) {
-      return AppStrings.format(TextId.LogDetailCommandExecuted, log.firstArgument,
-        commandText(log.secondArgument));
+      return log.firstArgument + ' 执行 ' + commandText(log.secondArgument) + ' 成功';
     }
-    return AppStrings.text(TextId.LogDetailSystemStarted);
+    return '后台日志已就绪';
   }
 
   /**
@@ -146,15 +139,14 @@ export class LogFormatter {
 
   private static changes(raw: string): string {
     if (raw === 'username') {
-      return AppStrings.text(TextId.LogChangeUsername);
+      return '用户名';
     }
     if (raw === 'password') {
-      return AppStrings.text(TextId.LogChangePassword);
+      return '密码';
     }
     if (raw === 'username,password') {
-      return AppStrings.text(TextId.LogChangeUsername) + ' / ' +
-        AppStrings.text(TextId.LogChangePassword);
+      return '用户名 / 密码';
     }
-    return AppStrings.text(TextId.LogChangeNone);
+    return '信息未变化';
   }
 }

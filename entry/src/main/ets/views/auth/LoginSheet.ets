@@ -1,7 +1,5 @@
 import { AuthError, AuthResult } from '../../model/Auth';
 import { Validators, ValidationError } from '../../common/Validators';
-import { AppStrings } from '../../localization/AppStrings';
-import { TextId } from '../../localization/TextId';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { AppButton, ButtonKind } from '../../components/AppButton';
@@ -45,50 +43,50 @@ export struct LoginSheet {
 
   private validationText(error: ValidationError): string {
     if (error === ValidationError.UsernameEmpty) {
-      return AppStrings.text(TextId.ValidationUsernameEmpty);
+      return '请输入用户名';
     }
     if (error === ValidationError.UsernameLength) {
-      return AppStrings.text(TextId.ValidationUsernameLength);
+      return '用户名长度应为 3-20 个字符';
     }
     if (error === ValidationError.UsernameFormat) {
-      return AppStrings.text(TextId.ValidationUsernameFormat);
+      return '用户名仅支持字母、数字和下划线';
     }
     if (error === ValidationError.PasswordEmpty) {
-      return AppStrings.text(TextId.ValidationPasswordEmpty);
+      return '请输入密码';
     }
     if (error === ValidationError.PasswordTooShort) {
-      return AppStrings.text(TextId.ValidationPasswordShort);
+      return '密码长度不能少于 6 位';
     }
     if (error === ValidationError.PasswordTooLong) {
-      return AppStrings.text(TextId.ValidationPasswordLong);
+      return '密码长度不能超过 32 位';
     }
     if (error === ValidationError.PasswordContainsSpace) {
-      return AppStrings.text(TextId.ValidationPasswordSpace);
+      return '密码不能包含空格';
     }
     if (error === ValidationError.ConfirmationEmpty) {
-      return AppStrings.text(TextId.ValidationConfirmationEmpty);
+      return '请再次输入密码';
     }
     if (error === ValidationError.ConfirmationMismatch) {
-      return AppStrings.text(TextId.ValidationConfirmationMismatch);
+      return '两次输入的密码不一致';
     }
     return '';
   }
 
   private authMessage(result: AuthResult): string {
     if (result.error === AuthError.Locked) {
-      return AppStrings.format(TextId.LockedMessage, result.lockSeconds.toString());
+      return '密码错误次数过多，已临时锁定，请 ' + result.lockSeconds.toString() + ' 秒后再试';
     }
     if (result.error === AuthError.UserNotFound) {
-      return AppStrings.text(TextId.AuthUserNotFound);
+      return '账号不存在，请检查用户名或先注册';
     }
     if (result.error === AuthError.WrongPassword) {
       if (result.attemptsLeft > 0) {
-        return AppStrings.format(TextId.AttemptsLeft, result.attemptsLeft.toString());
+        return '账号或密码不正确，还可尝试 ' + result.attemptsLeft.toString() + ' 次';
       }
-      return AppStrings.text(TextId.AuthWrongPassword);
+      return '账号或密码不正确，请重试';
     }
     if (result.error === AuthError.UsernameTaken) {
-      return AppStrings.text(TextId.AuthUsernameTaken);
+      return '用户名已被占用';
     }
     return '';
   }
@@ -124,7 +122,7 @@ export struct LoginSheet {
       this.username = username;
       this.password = '';
       this.confirmation = '';
-      this.message = AppStrings.text(TextId.RegisterSuccess);
+      this.message = '注册成功，请使用新账号登录';
       this.messageIsError = false;
       return;
     }
@@ -161,11 +159,11 @@ export struct LoginSheet {
           .borderRadius(10)
           .draggable(false)
         Column() {
-          Text(AppStrings.text(TextId.AppName))
+          Text('无人机机巢管控系统')
             .fontSize(Dimens.FONT_BODY)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.scheme().textPrimary)
-          Text(AppStrings.text(TextId.AppSubtitle))
+          Text('环境监测 · 远程管控')
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 3 })
@@ -179,7 +177,7 @@ export struct LoginSheet {
       Scroll() {
         Column() {
           Row() {
-            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.LoginTitle : TextId.RegisterTitle))
+            Text(this.mode === AuthMode.Login ? '登录' : '注册')
               .fontSize(26)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.scheme().textPrimary)
@@ -194,16 +192,16 @@ export struct LoginSheet {
           .width('100%')
           .alignItems(VerticalAlign.Top)
 
-          Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.LoginSubtitle : TextId.RegisterSubtitle))
+          Text(this.mode === AuthMode.Login ? '登录后即可管理机巢与接收告警' : '创建普通用户账号，加入管控平台')
             .width('100%')
             .fontSize(Dimens.FONT_SMALL)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: 6, bottom: Dimens.GAP_LG })
 
           AppTextField({
-            label: AppStrings.text(TextId.Account),
+            label: '账号',
             value: this.username,
-            placeholder: AppStrings.text(TextId.AccountPlaceholder),
+            placeholder: '请输入账号',
             maxLength: 20,
             errorText: this.validationText(this.usernameError),
             onValueChange: (value: string) => {
@@ -215,10 +213,9 @@ export struct LoginSheet {
           Row().height(Dimens.GAP_MD)
 
           AppTextField({
-            label: AppStrings.text(TextId.Password),
+            label: '密码',
             value: this.password,
-            placeholder: AppStrings.text(this.mode === AuthMode.Login ? TextId.PasswordPlaceholder :
-              TextId.RegisterPasswordPlaceholder),
+            placeholder: this.mode === AuthMode.Login ? '请输入密码' : '密码（6-32 位，不含空格）',
             password: true,
             maxLength: 32,
             errorText: this.validationText(this.passwordError),
@@ -231,9 +228,9 @@ export struct LoginSheet {
           if (this.mode === AuthMode.Register) {
             Row().height(Dimens.GAP_MD)
             AppTextField({
-              label: AppStrings.text(TextId.ConfirmPassword),
+              label: '确认密码',
               value: this.confirmation,
-              placeholder: AppStrings.text(TextId.ConfirmPasswordPlaceholder),
+              placeholder: '请再次输入密码',
               password: true,
               maxLength: 32,
               errorText: this.validationText(this.confirmationError),
@@ -249,7 +246,7 @@ export struct LoginSheet {
               Toggle({ type: ToggleType.Switch, isOn: this.remember })
                 .selectedColor(this.scheme().accent)
                 .onChange((isOn: boolean) => this.remember = isOn)
-              Text(AppStrings.text(TextId.RememberMe))
+              Text('记住登录状态')
                 .fontSize(Dimens.FONT_SMALL)
                 .fontColor(this.scheme().textTertiary)
                 .margin({ left: Dimens.GAP_SM })
@@ -266,17 +263,17 @@ export struct LoginSheet {
             .margin({ top: Dimens.GAP_SM })
 
           AppButton({
-            label: AppStrings.text(this.mode === AuthMode.Login ? TextId.SignIn : TextId.SignUp),
+            label: this.mode === AuthMode.Login ? '登 录' : '注 册',
             kind: ButtonKind.Primary,
             loading: this.loading,
             onTap: () => this.submit()
           })
 
           Row({ space: 4 }) {
-            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.NoAccount : TextId.HaveAccount))
+            Text(this.mode === AuthMode.Login ? '还没有账号？' : '已有账号？')
               .fontSize(Dimens.FONT_SMALL)
               .fontColor(this.scheme().textTertiary)
-            Text(AppStrings.text(this.mode === AuthMode.Login ? TextId.SwitchToRegister : TextId.SwitchToLogin))
+            Text(this.mode === AuthMode.Login ? '立即注册' : '去登录')
               .fontSize(Dimens.FONT_SMALL)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.scheme().accent)
@@ -286,14 +283,14 @@ export struct LoginSheet {
           .justifyContent(FlexAlign.Center)
           .margin({ top: Dimens.GAP_LG })
 
-          Text(AppStrings.text(TextId.DemoHint))
+          Text('演示账号：admin / 123456 · user / 123456')
             .width('100%')
             .textAlign(TextAlign.Center)
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textTertiary)
             .margin({ top: Dimens.GAP_LG })
 
-          Text(AppStrings.text(TextId.Agreement))
+          Text('登录即代表同意《用户协议》与《隐私政策》')
             .width('100%')
             .textAlign(TextAlign.Center)
             .fontSize(Dimens.FONT_CAPTION)
