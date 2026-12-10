@@ -1,6 +1,7 @@
 import { Validators } from '../../common/Validators';
 import { AppConstants } from '../../common/AppConstants';
 import { Dimens } from '../../theme/Dimens';
+import { AppMaterial } from '../../common/AppMaterial';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { AppButton, ButtonKind } from '../../components/AppButton';
 import { AppTextField } from '../../components/AppTextField';
@@ -9,7 +10,8 @@ import { AppTextField } from '../../components/AppTextField';
 @Component
 export struct AddNestSheet {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @Prop bottomInset: number = 0;
+  /** 底部手势区高度，由窗口层统一发布。 */
+  @StorageProp('safeAreaBottom') bottomInset: number = 0;
   onCancel: () => void = () => {
   };
   onSubmit: (name: string, deviceId: string, longitude: number, latitude: number) => void = () => {
@@ -176,6 +178,7 @@ export struct AddNestSheet {
       .padding({ left: 22, right: 22, top: 22, bottom: 22 + this.bottomInset })
       .borderRadius({ topLeft: 24, topRight: 24 })
       .backgroundColor(this.scheme().surface)
+      .systemMaterial(AppMaterial.panel())
       .shadow({ radius: 30, color: this.scheme().shadow, offsetX: 0, offsetY: -6 })
     }
     .width('100%')

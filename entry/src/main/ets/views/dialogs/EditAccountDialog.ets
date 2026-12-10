@@ -3,6 +3,7 @@ import { Account, UserRole } from '../../model/User';
 import { roleText } from '../../common/Formatters';
 import { Validators, ValidationError } from '../../common/Validators';
 import { Dimens } from '../../theme/Dimens';
+import { AppMaterial } from '../../common/AppMaterial';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { AppButton, ButtonKind } from '../../components/AppButton';
 import { AppTextField } from '../../components/AppTextField';
@@ -169,6 +170,7 @@ export struct EditAccountDialog {
       .padding({ left: 24, right: 24, top: 22, bottom: 18 })
       .borderRadius(Dimens.RADIUS_MEDIUM)
       .backgroundColor(this.scheme().surface)
+      .systemMaterial(AppMaterial.panel())
       .shadow({ radius: 40, color: this.scheme().shadow, offsetX: 0, offsetY: 18 })
     }
     .width('100%')

@@ -6,14 +6,15 @@ import { AMapPrivacyAgreeStatus, AMapPrivacyInfoStatus, AMapPrivacyShowStatus } 
 import { AmapConfig } from '../common/AmapConfig';
 import { AppConstants } from '../common/AppConstants';
 import { Logger } from '../common/Logger';
-import { WindowStyler } from '../common/WindowStyler';
+import { WindowChrome } from '../common/WindowChrome';
 import { AppRepository } from '../data/AppRepository';
-import { ThemeMode } from '../theme/AppTheme';
+import { schemeOf, ThemeMode } from '../theme/AppTheme';
 
 /**
  * 应用入口 Ability。
  *
- * 在加载页面前完成仓库初始化，保证首屏数据已就绪；同时负责跟随系统深浅色。
+ * 在加载页面前完成仓库初始化与沉浸式窗口配置，保证首屏数据与安全区都已就绪；
+ * 同时负责跟随系统深浅色，并在窗口销毁时解除避让区监听。
  */
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
@@ -36,11 +37,14 @@ export default class EntryAbility extends UIAbility {
     const mode: ThemeMode = colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ?
       ThemeMode.Dark : ThemeMode.Light;
     repository.setThemeMode(mode, false);
+    WindowChrome.getInstance().updateTheme(mode === ThemeMode.Dark, schemeOf(mode).pageBackground);
     emitter.emit({ eventId: AppConstants.EVENT_SYSTEM_THEME_CHANGED });
   }
 
   onWindowStageDestroy(): void {
     Logger.info('EntryAbility.onWindowStageDestroy');
+    // 窗口即将销毁：解除 avoidAreaChange / windowSizeChange 监听，避免野回调
+    WindowChrome.getInstance().detach();
   }
 
   onForeground(): void {
@@ -53,6 +57,7 @@ export default class EntryAbility extends UIAbility {
 
   onDestroy(): void {
     Logger.info('EntryAbility.onDestroy');
+    WindowChrome.getInstance().detach();
   }
 
   private async prepare(windowStage: window.WindowStage): Promise<void> {
@@ -64,7 +69,9 @@ export default class EntryAbility extends UIAbility {
     }
     this.prepareAmap();
     this.followSystemColorMode(repository);
-    this.loadIndex(windowStage, repository.getThemeMode());
+    const mode: ThemeMode = repository.getThemeMode();
+    this.attachWindowChrome(windowStage, mode);
+    this.loadIndex(windowStage);
   }
 
   /**
@@ -103,19 +110,33 @@ export default class EntryAbility extends UIAbility {
     }
   }
 
-  private loadIndex(windowStage: window.WindowStage, mode: ThemeMode): void {
+  /**
+   * 在加载页面前绑定主窗口：开启沉浸式布局并注册避让区监听。
+   *
+   * 此时 UIContext 可能尚未就绪，窗口层会先用屏幕密度换算安全区，
+   * 页面加载完成后再刷新一次，避免首帧标题栏跳到系统栏下面。
+   *
+   * @param windowStage 窗口舞台
+   * @param mode 当前主题
+   */
+  private attachWindowChrome(windowStage: window.WindowStage, mode: ThemeMode): void {
+    try {
+      const mainWindow: window.Window = windowStage.getMainWindowSync();
+      WindowChrome.getInstance().attach(mainWindow, mode === ThemeMode.Dark, schemeOf(mode).pageBackground);
+    } catch (error) {
+      Logger.error('Failed to attach immersive window chrome', error);
+    }
+  }
+
+  private loadIndex(windowStage: window.WindowStage): void {
     windowStage.loadContent('pages/Index', (error) => {
       if (error.code) {
         Logger.error('Failed to load entry page: ' + JSON.stringify(error));
         return;
       }
       Logger.info('Entry page loaded.');
-      try {
-        const mainWindow: window.Window = windowStage.getMainWindowSync();
-        WindowStyler.apply(mainWindow, mode === ThemeMode.Dark);
-      } catch (exception) {
-        Logger.error('Failed to apply window style', exception);
-      }
+      // 页面就绪后补一次刷新：改用 UIContext 的 px2vp 口径重算安全区
+      WindowChrome.getInstance().refresh();
     });
   }
 }

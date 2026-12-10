@@ -197,5 +197,11 @@ export function commandText(command: string): string {
   if (command === 'stopCharging') {
     return '停止充电';
   }
+  if (command === 'takeoff') {
+    return '起飞';
+  }
+  if (command === 'land') {
+    return '降落';
+  }
   return '急停';
 }

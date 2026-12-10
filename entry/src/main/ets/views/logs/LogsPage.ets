@@ -1,18 +1,19 @@
-import { formatDateTime } from '../../common/Formatters';
+﻿import { formatDateTime } from '../../common/Formatters';
 import { LogFormatter } from '../../common/LogFormatter';
 import { AuditLog } from '../../model/AuditLog';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
-import { AppIconButton } from '../../components/AppIconButton';
 import { EmptyState } from '../../components/EmptyState';
+import { PageScaffold } from '../../components/PageScaffold';
+import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
 
 /** 后台日志全屏页。 */
 @Component
 export struct LogsPage {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
+  @StorageProp('pageLogsHeaderSpace') headerSpace: number = 116;
   @Prop logs: AuditLog[] = [];
-  @Prop topInset: number = 0;
-  @Prop bottomInset: number = 0;
+  private readonly listScroller: Scroller = new Scroller();
   onBack: () => void = () => {
   };
   onClear: () => void = () => {
@@ -22,48 +23,78 @@ export struct LogsPage {
     return schemeOf(themeModeOf(this.themeMode));
   }
 
-  build() {
-    Column() {
-      Row({ space: Dimens.GAP_MD }) {
-        AppIconButton({
-          symbol: $r('sys.symbol.chevron_left'),
-          buttonSize: 40,
-          iconSize: 20,
-          onTap: () => this.onBack()
-        })
-        Column() {
-          Text('后台日志')
-            .fontSize(24)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.scheme().textPrimary)
-          Text('共 ' + this.logs.length.toString() + ' 条记录')
-            .fontSize(Dimens.FONT_CAPTION)
-            .fontColor(this.scheme().textTertiary)
-            .margin({ top: 4 })
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-
-        Text('清空')
-          .fontSize(Dimens.FONT_SMALL)
-          .fontColor(this.scheme().danger)
-          .padding({ left: 12, right: 12, top: 7, bottom: 7 })
-          .borderRadius(Dimens.RADIUS_MEDIUM)
-          .backgroundColor(this.scheme().surface)
-          .border({ width: 1, color: this.scheme().border })
-          .onClick(() => this.onClear())
+  private clearMenu(): HdsNavigationMenuItemOptions[] {
+    const item: HdsNavigationMenuItemOptions = {
+      content: {
+        icon: ('sys.symbol.trash'),
+        action: () => this.onClear()
       }
-      .width('100%')
-      .alignItems(VerticalAlign.Center)
-      .margin({ top: 8, bottom: Dimens.GAP_LG })
+    };
+    return [item];
+  }
 
-      if (this.logs.length === 0) {
+  @Builder
+  headerOverlay() {
+    Row() {
+      Text('清空')
+        .fontSize(Dimens.FONT_SMALL)
+        .fontColor(this.scheme().danger)
+        .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+        .borderRadius(Dimens.RADIUS_MEDIUM)
+        .backgroundColor(this.scheme().surface)
+        .border({ width: 1, color: this.scheme().border })
+        .onClick(() => this.onClear())
+    }
+    .width('100%')
+    .height(56)
+    .justifyContent(FlexAlign.End)
+    .alignItems(VerticalAlign.Center)
+    .padding({ right: Dimens.PAGE_HORIZONTAL })
+  }
+
+  build() {
+    PageScaffold({
+      scrollable: false,
+      hasFooter: true,
+      headerSpaceKey: 'pageLogsHeaderSpace',
+      pageScrollers: [this.listScroller],
+      contentTopInset: 0,
+      pageTitle: '后台日志',
+      pageSubtitle: '共 ' + this.logs.length.toString() + ' 条记录',
+      showBack: true,
+      onBack: () => this.onBack(),
+      hasHeaderOverlay: true,
+      headerOverlay: this.headerOverlay.bind(this),
+      content: this.pageBody.bind(this),
+      footer: this.pageFooter.bind(this)
+    })
+  }
+
+  /** 日志列表。 */
+  @Builder
+  pageBody() {
+    if (this.logs.length === 0) {
+      Column() {
         EmptyState({
           message: '暂无日志记录',
           symbol: $r('sys.symbol.list_bullet')
         })
-      } else {
-        List({ space: 10 }) {
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .padding({
+        left: Dimens.PAGE_HORIZONTAL,
+        right: Dimens.PAGE_HORIZONTAL,
+        top: this.headerSpace + Dimens.GAP_MD
+      })
+    } else {
+      Column() {
+        List({ space: 10, scroller: this.listScroller }) {
+          ListItem() {
+            Column()
+              .width('100%')
+              .height(this.headerSpace + Dimens.GAP_SM)
+          }
           ForEach(this.logs, (log: AuditLog) => {
             ListItem() {
               Column() {
@@ -104,22 +135,23 @@ export struct LogsPage {
         }
         .width('100%')
         .layoutWeight(1)
+        .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
       }
-
-      Text('日志保存在本机应用数据中。')
-        .width('100%')
-        .textAlign(TextAlign.Center)
-        .fontSize(Dimens.FONT_CAPTION)
-        .fontColor(this.scheme().textTertiary)
-        .margin({ top: Dimens.GAP_MD, bottom: this.bottomInset })
+      .width('100%')
+      .layoutWeight(1)
     }
-    .width('100%')
-    .height('100%')
-    .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL, top: this.topInset })
-    .alignItems(HorizontalAlign.Start)
-    .backgroundColor(this.scheme().pageBackground)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+  }
+
+  /** 底部说明，容器负责避让手势区。 */
+  @Builder
+  pageFooter() {
+    Text('日志保存在本机应用数据中。')
+      .width('100%')
+      .textAlign(TextAlign.Center)
+      .fontSize(Dimens.FONT_CAPTION)
+      .fontColor(this.scheme().textTertiary)
+      .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL, top: Dimens.GAP_MD })
   }
 }

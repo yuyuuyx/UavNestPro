@@ -5,6 +5,8 @@ import { Dimens } from '../theme/Dimens';
 @Component
 export struct AppToast {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
+  /** 底部手势区高度，提示条默认浮在安全区之上。 */
+  @StorageProp('safeAreaBottom') bottomInset: number = 0;
   @Prop message: string = '';
   @Prop bottomOffset: number = Dimens.CONTENT_BOTTOM_SPACE;
 
@@ -22,6 +24,6 @@ export struct AppToast {
       .constraintSize({ maxWidth: '86%' })
       .textAlign(TextAlign.Center)
       .shadow({ radius: 16, color: this.scheme().shadow, offsetX: 0, offsetY: 6 })
-      .margin({ bottom: this.bottomOffset })
+      .margin({ bottom: this.bottomOffset + this.bottomInset })
   }
 }

@@ -59,6 +59,25 @@ export struct HomeTab {
     return this.selectedIds.includes(nestId);
   }
 
+  /**
+   * 读数指纹。
+   *
+   * ForEach 只按 key 判定是否需要重建，设备时钟不可信时 updatedAt 可能不变，
+   * 因此把实时读数拼进 key，保证数值变化一定能刷新卡片。
+   *
+   * @param nest 机巢
+   * @returns 指纹字符串
+   */
+  private readingKey(nest: Nest): string {
+    const numberText: (value: number | null) => string = (value: number | null): string =>
+    value === null ? '-' : value.toFixed(1);
+    return numberText(nest.temperature) + ',' + numberText(nest.humidity) + ',' +
+      numberText(nest.illuminance) + ',' + numberText(nest.smoke) + ',' + numberText(nest.tiltX) + ',' +
+      (nest.waterLeak === null ? '-' : (nest.waterLeak ? '1' : '0')) + ',' +
+      (nest.pir === null ? '-' : (nest.pir ? '1' : '0')) + ',' +
+      (nest.doorMagnet === null ? '-' : (nest.doorMagnet ? '1' : '0'));
+  }
+
   build() {
     Column() {
       if (this.searchMode) {
@@ -201,6 +220,8 @@ export struct HomeTab {
             })
           }, (nest: Nest) => nest.id + '_' + nest.status.toString() + '_' + nest.updatedAt.toString() + '_' +
             nest.lid.toString() + '_' + nest.charging.toString() + '_' + nest.mode.toString() +
+            // 读数参与 key：设备时钟不可信时 updatedAt 不变，靠读数变化触发卡片重建
+            '_' + this.readingKey(nest) + '_' +
             (this.isSelected(nest.id) ? '_selected' : ''))
         }
         .width('100%')

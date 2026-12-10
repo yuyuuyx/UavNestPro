@@ -18,6 +18,19 @@ export class AppConstants {
   static readonly KEY_NOTIFICATIONS: string = 'notifications';
   static readonly KEY_FAILED_ATTEMPTS: string = 'failedAttempts';
   static readonly KEY_LOCK_UNTIL: string = 'lockUntil';
+  /** 设备接入配置。 */
+  static readonly KEY_LINK_HOST: string = 'linkHost';
+  static readonly KEY_LINK_PORT: string = 'linkPort';
+  static readonly KEY_LINK_USER: string = 'linkUser';
+  static readonly KEY_LINK_PASS: string = 'linkPass';
+  static readonly KEY_LINK_DEVICE: string = 'linkDevice';
+  static readonly KEY_LINK_AUTO: string = 'linkAuto';
+
+  /** 告警最多保留条数。 */
+  static readonly MAX_ALERT_COUNT: number = 200;
+
+  /** 同一设备同类型告警的合并窗口：60 秒内只记一条。 */
+  static readonly ALERT_DEDUPE_WINDOW_MS: number = 60000;
 
   /** 日志最多保留条数。 */
   static readonly MAX_LOG_COUNT: number = 200;

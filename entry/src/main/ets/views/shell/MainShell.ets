@@ -1,10 +1,15 @@
 import { AlertRecord } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
 import { UserRole } from '../../model/User';
+import { HdsTabs, hdsMaterial } from '@kit.UIDesignKit';
 import { Dimens } from '../../theme/Dimens';
+import { AppMaterial } from '../../common/AppMaterial';
+import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
+import { DeviceCapabilities } from '../../common/DeviceCapabilities';
 import { AppIconButton } from '../../components/AppIconButton';
 import { AppButton, ButtonKind } from '../../components/AppButton';
+import { PageScaffold } from '../../components/PageScaffold';
 import { HomeTab } from '../home/HomeTab';
 import { MapTab } from '../map/MapTab';
 import { AlertsTab } from '../alerts/AlertsTab';
@@ -30,8 +35,14 @@ export struct MainShell {
   @Prop alerts: AlertRecord[] = [];
   @Prop notificationsEnabled: boolean = true;
   @Prop followSystemTheme: boolean = true;
-  @Prop topInset: number = 0;
-  @Prop bottomInset: number = 0;
+  /** 底部手势区高度，由窗口层统一发布，悬浮底栏与列表末尾留白共用。 */
+  @StorageProp('safeAreaBottom') bottomInset: number = 0;
+  /** 设备接入状态文案。 */
+  @Prop linkText: string = 'MQTT 未连接';
+
+  /** 打开设备接入设置。 */
+  onOpenLink: () => void = () => {
+  };
 
   onSignIn: () => void = () => {
   };
@@ -70,23 +81,57 @@ export struct MainShell {
   onDeleteAlerts: (alertIds: string[]) => void = () => {
   };
 
+  @StorageProp('safeAreaTop') safeTop: number = 0;
+  @StorageProp('pageHeaderSpace') headerSpace: number = 84;
+
   @State private activeTab: MainTab = MainTab.Home;
-  @State private menuVisible: boolean = false;
+  @State private refreshing: boolean = false;
   @State private searchMode: boolean = false;
   @State private query: string = '';
   @State private selectMode: boolean = false;
   @State private selectedIds: string[] = [];
 
-  private readonly scroller: Scroller = new Scroller();
+  /** 每个页签独立的滚动控制器，切换页签时只复位目标页签。 */
+  private readonly homeScroller: Scroller = new Scroller();
+  private readonly mapScroller: Scroller = new Scroller();
+  private readonly alertsScroller: Scroller = new Scroller();
+  private readonly profileScroller: Scroller = new Scroller();
+  /** 设备是否支持 HDS 悬浮页签 + 系统沉浸材质；不支持时回退普通 Tabs。 */
+  private useFloatingTabs: boolean = false;
+
+  aboutToAppear(): void {
+    this.useFloatingTabs = DeviceCapabilities.supportsFloatingTabBar();
+  }
+
+  /**
+   * 取页签对应的滚动控制器。
+   *
+   * @param tab 页签
+   * @returns 该页签的 Scroller
+   */
+  private scrollerOf(tab: MainTab): Scroller {
+    if (tab === MainTab.Map) {
+      return this.mapScroller;
+    }
+    if (tab === MainTab.Alerts) {
+      return this.alertsScroller;
+    }
+    if (tab === MainTab.Profile) {
+      return this.profileScroller;
+    }
+    return this.homeScroller;
+  }
 
   onSignedInChanged(): void {
     this.activeTab = MainTab.Home;
     this.exitSelect();
     this.searchMode = false;
     this.query = '';
-    if (!this.signedIn) {
-      this.menuVisible = false;
-    }
+    this.refreshing = false;
+    // 登录后页签容器重新挂载，等首帧布局完成再复位滚动位置，避免内容顶到标题栏
+    setTimeout(() => {
+      this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    }, 500);
   }
 
   private scheme(): ColorScheme {
@@ -130,7 +175,7 @@ export struct MainShell {
     if (this.activeTab === MainTab.Profile) {
       return this.signedIn ? '账号与设置' : '未登录 · 点击登录';
     }
-    return 'MQTT 已连接';
+    return this.linkText;
   }
 
   private isSelected(itemId: string): boolean {
@@ -148,7 +193,6 @@ export struct MainShell {
   private enterSelectMode(): void {
     this.selectMode = true;
     this.selectedIds = [];
-    this.menuVisible = false;
     this.searchMode = false;
   }
 
@@ -157,15 +201,53 @@ export struct MainShell {
     this.selectedIds = [];
   }
 
-  private switchTab(tab: MainTab): void {
-    if (this.activeTab === tab) {
+  /**
+   * 点击页签：立即同步选中态并复位当前页签的列表状态。
+   *
+   * 只处理底栏点击，避免程序化切换（例如「搜索机巢」跳到首页）时把搜索态清掉。
+   *
+   * @param index 页签索引
+   */
+  private onTabBarClick(index: number): void {
+    const tab: MainTab = this.tabOfIndex(index);
+    if (tab === this.activeTab) {
       return;
     }
     this.activeTab = tab;
     this.exitSelect();
     this.searchMode = false;
     this.query = '';
-    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    this.refreshing = false;
+    this.scrollerOf(tab).scrollTo({ xOffset: 0, yOffset: 0 });
+  }
+
+  /**
+   * 页签切换完成：同步选中态，保证程序化切换后标题、图标颜色一致。
+   *
+   * @param index 页签索引
+   */
+  private onTabIndexChange(index: number): void {
+    const tab: MainTab = this.tabOfIndex(index);
+    this.activeTab = tab;
+  }
+
+  /**
+   * 索引转页签枚举。
+   *
+   * @param index 页签索引
+   * @returns 页签
+   */
+  private tabOfIndex(index: number): MainTab {
+    if (index === MainTab.Map) {
+      return MainTab.Map;
+    }
+    if (index === MainTab.Alerts) {
+      return MainTab.Alerts;
+    }
+    if (index === MainTab.Profile) {
+      return MainTab.Profile;
+    }
+    return MainTab.Home;
   }
 
   private confirmDeleteSelected(): void {
@@ -230,14 +312,31 @@ export struct MainShell {
   }
 
   private markAllRead(): void {
-    this.menuVisible = false;
     this.onMarkAllRead();
   }
 
   private openSearch(): void {
-    this.menuVisible = false;
     this.activeTab = MainTab.Home;
     this.searchMode = true;
+  }
+
+  /** 下拉刷新的自定义指示器。 */
+  @Builder
+  refreshHeader() {
+    Row({ space: 8 }) {
+      LoadingProgress()
+        .width(18)
+        .height(18)
+        .color(this.scheme().accent)
+      Text('正在同步数据…')
+        .fontSize(Dimens.FONT_SMALL)
+        .fontColor(this.scheme().textTertiary)
+    }
+    .width('100%')
+    .height(52)
+    // 刷新指示器下移到标题栏下方，避免被 HDS 标题栏遮挡
+    
+    .justifyContent(FlexAlign.Center)
   }
 
   @Builder
@@ -261,11 +360,30 @@ export struct MainShell {
         })
       }
     } else if (this.signedIn && (this.activeTab === MainTab.Home || this.activeTab === MainTab.Alerts)) {
-      AppIconButton({
-        dots: true,
-        buttonSize: Dimens.HEADER_ACTION_SIZE,
-        iconSize: Dimens.FONT_TITLE,
-        onTap: () => this.menuVisible = true
+      // 用容器直接承载 bindMenu：按钮自身不接 onClick，否则点击会被按钮吃掉、菜单不弹
+      Column({ space: 5 }) {
+        Row({ space: 5 }) {
+          this.menuDot()
+          this.menuDot()
+        }
+        Row({ space: 5 }) {
+          this.menuDot()
+          this.menuDot()
+        }
+      }
+      .width(Dimens.HEADER_ACTION_SIZE)
+      .height(Dimens.HEADER_ACTION_SIZE)
+      .justifyContent(FlexAlign.Center)
+      .borderRadius(Dimens.HEADER_ACTION_SIZE / 2)
+      .backgroundColor(this.scheme().surfaceElevated)
+      .systemMaterial(AppMaterial.overlay())
+      .border({ width: 1, color: this.scheme().border })
+      .shadow({ radius: 12, color: this.scheme().shadow, offsetX: 0, offsetY: 4 })
+      .bindMenu(this.moreMenu, {
+        placement: Placement.BottomRight,
+        enableArrow: false,
+        offset: { x: 0, y: 6 },
+        systemMaterial: AppMaterial.overlay()
       })
     } else if (this.activeTab === MainTab.Map) {
       AppIconButton({
@@ -314,7 +432,7 @@ export struct MainShell {
     .width('100%')
     .alignItems(VerticalAlign.Center)
     .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL,
-      top: this.topInset + 8, bottom: Dimens.GAP_SM })
+      top: 8, bottom: Dimens.GAP_SM })
   }
 
   @Builder
@@ -356,141 +474,223 @@ export struct MainShell {
     .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL, bottom: 80 })
   }
 
+  /** 「更多」按钮上的一个圆点（四点呈 2×2 排布，与系统更多图标一致）。 */
   @Builder
-  menuRow(symbol: Resource, label: string, danger: boolean, action: () => void) {
-    Row({ space: Dimens.GAP_MD }) {
-      SymbolGlyph(symbol)
-        .fontSize(Dimens.FONT_TITLE)
-        .fontColor([danger ? this.scheme().danger : this.scheme().textSecondary])
-        .width(26)
-      Text(label)
-        .fontSize(15)
-        .fontColor(danger ? this.scheme().danger : this.scheme().textPrimary)
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .height(Dimens.SETTING_ROW_HEIGHT)
-    .padding({ left: Dimens.GAP_LG, right: Dimens.GAP_LG })
-    .onClick(action)
+  menuDot() {
+    Row()
+      .width(5)
+      .height(5)
+      .borderRadius(2.5)
+      .backgroundColor(this.scheme().textSecondary)
   }
 
+  /** 右上角「更多」：系统样式下拉菜单，菜单项随当前页签变化。 */
   @Builder
-  menuSheet() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor(this.scheme().scrim)
-        .onClick(() => this.menuVisible = false)
+  moreMenu() {
+    Menu() {
+      if (this.activeTab === MainTab.Alerts) {
+        MenuItem({ content: '全部标记已读' })
+          .onClick(() => this.markAllRead())
+        if (this.canConfigure()) {
+          MenuItem({ content: '多选删除' })
+            .onClick(() => this.enterSelectMode())
+        }
+      } else {
+        if (this.canConfigure()) {
+          MenuItem({ content: '添加机巢' })
+            .onClick(() => this.onAddNest())
+        }
+        MenuItem({ content: '搜索机巢' })
+          .onClick(() => this.openSearch())
+        if (this.canConfigure()) {
+          MenuItem({ content: '多选删除' })
+            .onClick(() => this.enterSelectMode())
+        }
+      }
+    }
+  }
 
-      Column() {
-        Row()
-          .width(36)
-          .height(4)
-          .borderRadius(2)
-          .backgroundColor(this.scheme().border)
-          .margin({ top: 8, bottom: Dimens.GAP_SM })
-
-        if (this.activeTab === MainTab.Alerts) {
-          this.menuRow($r('sys.symbol.checkmark_circle'), '全部标记已读',
-            false, () => this.markAllRead())
-          if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.trash'), '多选删除',
-              true, () => this.enterSelectMode())
-          }
-        } else {
-          if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.plus'), '添加机巢',
-              false, () => {
-                this.menuVisible = false;
-                this.onAddNest();
-              })
-          }
-          this.menuRow($r('sys.symbol.magnifyingglass'), '搜索机巢',
-            false, () => this.openSearch())
-          if (this.canConfigure()) {
-            this.menuRow($r('sys.symbol.trash'), '多选删除',
-              true, () => this.enterSelectMode())
+  /**
+   * 单个页签：图标 + 选中态文字 + 告警角标。
+   *
+   * 只画内容，不画底栏底色与模糊；底栏材质由 HdsTabs 的系统沉浸光感材质负责，
+   * 降级 Tabs 时由普通 TabBar 自己处理。
+   *
+   * @param tab 页签
+   * @param label 文案
+   * @param symbol 图标
+   */
+  @Builder
+  tabItem(tab: MainTab, label: string, symbol: Resource) {
+    Row() {
+      Row({ space: 6 }) {
+        Stack({ alignContent: Alignment.TopEnd }) {
+          SymbolGlyph(symbol)
+            .fontSize(Dimens.ICON_MEDIUM)
+            .fontColor([this.activeTab === tab ? this.scheme().accent : this.scheme().tabInactive])
+          if (tab === MainTab.Alerts && this.unreadAlerts() > 0) {
+            Text(this.unreadAlerts() > 99 ? '99+' : this.unreadAlerts().toString())
+              .fontSize(8)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .height(Dimens.BADGE_SIZE)
+              .constraintSize({ minWidth: Dimens.BADGE_SIZE })
+              .padding({ left: 3, right: 3 })
+              .borderRadius(Dimens.BADGE_SIZE / 2)
+              .textAlign(TextAlign.Center)
+              .backgroundColor(this.scheme().statusAlarm)
+              .translate({ x: 8, y: -6 })
           }
         }
+        .width(Dimens.ICON_MEDIUM)
+        .height(Dimens.ICON_MEDIUM)
 
-        Text('取消')
-          .width('100%')
-          .height(52)
-          .textAlign(TextAlign.Center)
-          .fontSize(Dimens.FONT_BODY)
-          .fontColor(this.scheme().textTertiary)
-          .margin({ bottom: Dimens.GAP_SM })
-          .onClick(() => this.menuVisible = false)
+        if (this.activeTab === tab) {
+          Text(label)
+            .fontSize(Dimens.FONT_SMALL)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.scheme().accent)
+        }
+      }
+      .height(40)
+      .padding({ left: 10, right: 10 })
+      .borderRadius(20)
+      .backgroundColor(this.activeTab === tab ? this.scheme().accentSoft : Color.Transparent)
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.Center)
+  }
+
+  /**
+   * 单个页签内容：下拉刷新 + 滚动视口。
+   *
+   * 滚动视口覆盖整个页签高度（含悬浮底栏所在区域），底部留白放在内容末尾，
+   * 让最后一项能完整滚到悬浮底栏上方。
+   *
+   * @param tab 页签
+   */
+  @Builder
+  tabPage(tab: MainTab) {
+    Refresh({ refreshing: $$this.refreshing, builder: this.refreshHeader }) {
+      Scroll(this.scrollerOf(tab)) {
+        Column() {
+          this.tabBody(tab)
+        }
+        .width('100%')
+        .padding({
+          left: Dimens.PAGE_HORIZONTAL,
+          right: Dimens.PAGE_HORIZONTAL,
+          // 首屏留白放在滚动内容里，随内容滚走；标题栏保持固定并叠在内容之上
+          top: this.headerSpace,
+          // 沉浸滚动：内容从底栏与手势区背后经过，末尾留出底栏高度
+          bottom: Dimens.CONTENT_BOTTOM_SPACE + this.bottomInset
+        })
       }
       .width('100%')
-      .padding({ left: Dimens.GAP_SM, right: Dimens.GAP_SM, bottom: this.bottomInset })
-      .borderRadius({ topLeft: 24, topRight: 24 })
-      .backgroundColor(this.scheme().surface)
-      .shadow({ radius: 30, color: this.scheme().shadow, offsetX: 0, offsetY: -6 })
+      .height('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
+      .align(Alignment.Top)
     }
     .width('100%')
     .height('100%')
+    .onRefreshing(() => {
+      this.refreshing = true;
+      this.onRefresh();
+      // 数据是本地同步的，保留一小段指示器时间让「正在刷新」可被感知
+      setTimeout(() => {
+        this.refreshing = false;
+      }, 700);
+    })
   }
 
+  /** 四个页签，HdsTabs 与降级 Tabs 共用同一份页签与内容定义。 */
   @Builder
-  dockItem(tab: MainTab, label: string, symbol: Resource) {
-    Row({ space: 6 }) {
-      Stack({ alignContent: Alignment.TopEnd }) {
-        SymbolGlyph(symbol)
-          .fontSize(Dimens.ICON_MEDIUM)
-          .fontColor([this.activeTab === tab ? this.scheme().accent : this.scheme().tabInactive])
-        if (tab === MainTab.Alerts && this.unreadAlerts() > 0) {
-          Text(this.unreadAlerts() > 99 ? '99+' : this.unreadAlerts().toString())
-            .fontSize(8)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-            .height(Dimens.BADGE_SIZE)
-            .constraintSize({ minWidth: Dimens.BADGE_SIZE })
-            .padding({ left: 3, right: 3 })
-            .borderRadius(Dimens.BADGE_SIZE / 2)
-            .textAlign(TextAlign.Center)
-            .backgroundColor(this.scheme().statusAlarm)
-            .translate({ x: 8, y: -6 })
-        }
-      }
-      .width(Dimens.ICON_MEDIUM)
-      .height(Dimens.ICON_MEDIUM)
-
-      if (this.activeTab === tab) {
-        Text(label)
-          .fontSize(Dimens.FONT_SMALL)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.scheme().accent)
-      }
+  tabPages() {
+    TabContent() {
+      this.tabPage(MainTab.Home)
     }
-    .height(40)
-    .padding({ left: 10, right: 10 })
-    .borderRadius(20)
-    .backgroundColor(this.activeTab === tab ? this.scheme().accentSoft : Color.Transparent)
-    .onClick(() => this.switchTab(tab))
-  }
+    .tabBar(this.tabItem(MainTab.Home, '首页', $r('sys.symbol.house')))
 
-  @Builder
-  dock() {
-    Row({ space: 2 }) {
-      this.dockItem(MainTab.Home, '首页', $r('sys.symbol.house'))
-      this.dockItem(MainTab.Map, '地图', $r('sys.symbol.map'))
-      this.dockItem(MainTab.Alerts, '告警', $r('sys.symbol.bell'))
-      this.dockItem(MainTab.Profile, '我的',
-        $r('sys.symbol.person_2'))
+    TabContent() {
+      this.tabPage(MainTab.Map)
     }
-    .padding({ left: 8, right: 8, top: 6, bottom: 6 })
-    .borderRadius(28)
-    .backgroundColor(this.scheme().barBackground)
-    .border({ width: 1, color: this.scheme().border })
-    .shadow({ radius: 24, color: this.scheme().shadow, offsetX: 0, offsetY: 8 })
-    .margin({ bottom: Dimens.DOCK_BOTTOM_MARGIN + this.bottomInset })
+    .tabBar(this.tabItem(MainTab.Map, '地图', $r('sys.symbol.map')))
+
+    TabContent() {
+      this.tabPage(MainTab.Alerts)
+    }
+    .tabBar(this.tabItem(MainTab.Alerts, '告警', $r('sys.symbol.bell')))
+
+    TabContent() {
+      this.tabPage(MainTab.Profile)
+    }
+    .tabBar(this.tabItem(MainTab.Profile, '我的', $r('sys.symbol.person_2')))
+  }
+
+  /**
+   * HDS 悬浮底栏。
+   *
+   * 开启 barOverlap 让底栏叠在内容上；barFloatingStyle 只配置底部间距与系统沉浸光感材质，
+   * 不再设置 barBackgroundColor / barBackgroundBlurStyle / barBackgroundStyle，
+   * 避免自绘底色或模糊盖住系统材质。
+   */
+  @Builder
+  floatingTabs() {
+    HdsTabs({ index: this.activeTab, barPosition: BarPosition.End }) {
+      this.tabPages()
+    }
+    .vertical(false)
+    .barOverlap(true)
+    .scrollable(false)
+    .barFloatingStyle({
+      barBottomMargin: Dimens.DOCK_BOTTOM_MARGIN + this.bottomInset,
+      systemMaterialEffect: {
+        materialType: hdsMaterial.MaterialType.IMMERSIVE,
+        materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
+      }
+    })
+    .width('100%')
+    .height('100%')
+    .onChange((index: number) => this.onTabIndexChange(index))
+    .onTabBarClick((index: number) => this.onTabBarClick(index))
+  }
+
+  /**
+   * 普通 Tabs 降级。
+   *
+   * 设备不支持 HDS 悬浮页签或系统沉浸材质时使用，页签、图标、选中态与路由行为保持一致。
+   */
+  @Builder
+  fallbackTabs() {
+    Tabs({ index: this.activeTab, barPosition: BarPosition.End }) {
+      this.tabPages()
+    }
+    .vertical(false)
+    .barOverlap(true)
+    .barBackgroundColor(this.scheme().barBackground)
+    .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+    .width('100%')
+    .height('100%')
+    .onChange((index: number) => this.onTabIndexChange(index))
+    .onTabBarClick((index: number) => this.onTabBarClick(index))
+  }
+
+  /** 页面主体：未登录时的锁定态，或带悬浮底栏的页签容器。 */
+  @Builder
+  body() {
+    if (!this.signedIn) {
+      this.lockedState()
+    } else if (this.useFloatingTabs) {
+      this.floatingTabs()
+    } else {
+      this.fallbackTabs()
+    }
   }
 
   @Builder
-  tabContent() {
-    if (this.activeTab === MainTab.Home) {
+  tabBody(tab: MainTab) {
+    if (tab === MainTab.Home) {
       HomeTab({
         nests: this.nests,
         alerts: this.alerts,
@@ -511,15 +711,13 @@ export struct MainShell {
         onSelfCheck: () => this.onSelfCheck(),
         onRefresh: () => this.onRefresh()
       })
-    } else if (this.activeTab === MainTab.Map) {
+    } else if (tab === MainTab.Map) {
       MapTab({
         nests: this.nests,
-        topInset: this.topInset,
-        bottomInset: this.bottomInset,
         onOpenDetail: (nestId: string) => this.onOpenDetail(nestId),
         onToast: (message: string) => this.onToast(message)
       })
-    } else if (this.activeTab === MainTab.Alerts) {
+    } else if (tab === MainTab.Alerts) {
       AlertsTab({
         alerts: this.alerts,
         nests: this.nests,
@@ -548,55 +746,104 @@ export struct MainShell {
         onThemeChange: (dark: boolean) => this.onThemeChange(dark),
         onFollowSystemChange: (enabled: boolean) => this.onFollowSystemChange(enabled),
         onAbout: () => this.onAbout(),
-        onToast: (message: string) => this.onToast(message)
+        onToast: (message: string) => this.onToast(message),
+        linkText: this.linkText,
+        onOpenLink: () => this.onOpenLink()
       })
     }
   }
 
-  build() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      Column() {
-        this.header()
-
-        if (!this.signedIn) {
-          this.lockedState()
-        } else {
-          Scroll(this.scroller) {
-            Column() {
-              this.tabContent()
-            }
-            .width('100%')
-            .padding({
-              left: Dimens.PAGE_HORIZONTAL,
-              right: Dimens.PAGE_HORIZONTAL,
-              bottom: Dimens.CONTENT_BOTTOM_SPACE + this.bottomInset
-            })
-          }
-          .width('100%')
-          .layoutWeight(1)
-          .scrollBar(BarState.Off)
-          .edgeEffect(EdgeEffect.Spring)
-          .align(Alignment.Top)
+  private navMenus(): HdsNavigationMenuItemOptions[] {
+    const items: HdsNavigationMenuItemOptions[] = [];
+    if (this.selectMode) {
+      items.push({
+        content: {
+          icon: $r('sys.symbol.trash'),
+          action: () => this.confirmDeleteSelected()
         }
+      });
+      items.push({
+        content: {
+          icon: $r('sys.symbol.xmark'),
+          action: () => this.exitSelect()
+        }
+      });
+      return items;
+    }
+    if (this.activeTab === MainTab.Map) {
+      items.push({
+        content: {
+          icon: $r('sys.symbol.arrow_clockwise'),
+          action: () => this.onRefresh()
+        }
+      });
+      return items;
+    }
+    if (this.activeTab === MainTab.Alerts) {
+      items.push({
+        content: {
+          icon: $r('sys.symbol.checkmark'),
+          action: () => this.markAllRead()
+        }
+      });
+      if (this.canConfigure()) {
+        items.push({
+          content: {
+            icon: $r('sys.symbol.trash'),
+            action: () => this.enterSelectMode()
+          }
+        });
       }
-      .width('100%')
-      .height('100%')
-
-      Column() {
-        Blank()
-        this.dock()
+      return items;
+    }
+    if (this.canConfigure()) {
+      items.push({
+        content: {
+          icon: $r('sys.symbol.plus'),
+          action: () => this.onAddNest()
+        }
+      });
+    }
+    items.push({
+      content: {
+        icon: $r('sys.symbol.magnifyingglass'),
+        action: () => this.openSearch()
       }
-      .width('100%')
-      .height('100%')
-      .hitTestBehavior(HitTestMode.Transparent)
-
-      if (this.menuVisible) {
-        this.menuSheet()
-      }
+    });
+    if (this.canConfigure()) {
+      items.push({
+        content: {
+          icon: $r('sys.symbol.trash'),
+          action: () => this.enterSelectMode()
+        }
+      });
+    }
+    return items;
+  }
+  @Builder
+  headerOverlay() {
+    Row() {
+      this.headerActions()
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor(this.scheme().pageBackground)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .height(56)
+    .justifyContent(FlexAlign.End)
+    .alignItems(VerticalAlign.Center)
+    .padding({ right: Dimens.PAGE_HORIZONTAL })
+  }
+
+  build() {
+    PageScaffold({
+      scrollable: false,
+      // 页签内容自行延伸到手势区背后，底部留白由每个 Scroll 的内容末尾处理
+      reserveBottom: false,
+      headerSpaceKey: 'pageHeaderSpace',
+      pageScrollers: [this.homeScroller, this.mapScroller, this.alertsScroller, this.profileScroller],
+      pageTitle: this.title(),
+      pageSubtitle: this.subtitle(),
+      hasHeaderOverlay: true,
+      headerOverlay: this.headerOverlay.bind(this),
+      content: this.body.bind(this)
+    })
   }
 }

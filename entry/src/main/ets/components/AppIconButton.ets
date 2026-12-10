@@ -1,4 +1,4 @@
-import { ThemeMode, schemeOf, themeModeOf, ColorScheme } from '../theme/AppTheme';
+﻿import { ThemeMode, schemeOf, themeModeOf, ColorScheme } from '../theme/AppTheme';
 import { Dimens } from '../theme/Dimens';
 
 /**
@@ -12,8 +12,6 @@ export struct AppIconButton {
   @Prop symbol: Resource = $r('sys.symbol.plus');
   @Prop primary: boolean = false;
   @Prop danger: boolean = false;
-  /** 用三个圆点代替图标，用于“更多”入口。 */
-  @Prop dots: boolean = false;
   @Prop buttonSize: number = Dimens.ICON_BUTTON;
   @Prop iconSize: number = Dimens.ICON_MEDIUM;
   onTap: () => void = () => {
@@ -44,18 +42,10 @@ export struct AppIconButton {
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
-      if (this.dots) {
-        Row({ space: 5 }) {
-          this.dot()
-          this.dot()
-          this.dot()
-        }
-      } else {
-        SymbolGlyph(this.symbol)
-          .fontSize(this.iconSize)
-          .fontColor([this.iconColor()])
-          .renderingStrategy(SymbolRenderingStrategy.SINGLE)
-      }
+      SymbolGlyph(this.symbol)
+        .fontSize(this.iconSize)
+        .fontColor([this.iconColor()])
+        .renderingStrategy(SymbolRenderingStrategy.SINGLE)
     }
     .width(this.buttonSize)
     .height(this.buttonSize)
@@ -69,14 +59,5 @@ export struct AppIconButton {
       offsetY: 4
     })
     .onClick(() => this.onTap())
-  }
-
-  @Builder
-  dot() {
-    Row()
-      .width(5)
-      .height(5)
-      .borderRadius(2.5)
-      .backgroundColor(this.iconColor())
   }
 }

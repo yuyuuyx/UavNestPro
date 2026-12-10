@@ -22,10 +22,10 @@ import { AmapMapView } from './AmapMapView';
 export struct MapTab {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
   @Prop nests: Nest[] = [];
-  /** 状态栏安全区高度，全屏地图用来避开系统栏。 */
-  @Prop topInset: number = 0;
-  /** 底部导航条安全区高度。 */
-  @Prop bottomInset: number = 0;
+  /** 状态栏 / 挖孔避让高度，全屏地图用来避开系统栏；由窗口层统一发布。 */
+  @StorageProp('safeAreaTop') topInset: number = 0;
+  /** 底部手势区避让高度。 */
+  @StorageProp('safeAreaBottom') bottomInset: number = 0;
   onOpenDetail: (nestId: string) => void = () => {
   };
   onToast: (message: string) => void = () => {
@@ -348,6 +348,8 @@ export struct MapTab {
     .width('100%')
     .height('100%')
     .backgroundColor(this.scheme().mapLand)
+    .expandSafeArea([SafeAreaType.SYSTEM, SafeAreaType.CUTOUT],
+      [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM, SafeAreaEdge.START, SafeAreaEdge.END])
   }
 
   /**

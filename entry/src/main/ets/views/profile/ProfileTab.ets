@@ -21,6 +21,10 @@ export struct ProfileTab {
   @Prop notificationsEnabled: boolean = true;
   @Prop followSystemTheme: boolean = true;
   @Prop signedIn: boolean = false;
+  /** 设备接入状态文案。 */
+  @Prop linkText: string = 'MQTT 未连接';
+  onOpenLink: () => void = () => {
+  };
   onSignIn: () => void = () => {
   };
   onOpenLogs: () => void = () => {
@@ -203,10 +207,9 @@ export struct ProfileTab {
           SettingRow({
             symbol: $r('sys.symbol.wifi'),
             iconColor: this.scheme().iconSky,
-            label: '消息服务',
-            value: 'MQTT 已连接',
-            showChevron: false,
-            onTap: () => this.onToast('MQTT 连接正常')
+            label: '设备接入',
+            value: this.linkText,
+            onTap: () => this.onOpenLink()
           })
         }
         .width('100%')

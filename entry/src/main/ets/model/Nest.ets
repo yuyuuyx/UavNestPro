@@ -37,6 +37,18 @@ export class Nest {
   temperature: number | null = null;
   humidity: number | null = null;
   illuminance: number | null = null;
+  /** 烟雾浓度，量纲与固件一致（0—1）。 */
+  smoke: number | null = null;
+  /** 水浸：true 报警。 */
+  waterLeak: boolean | null = null;
+  /** 门磁：true 打开。 */
+  doorMagnet: boolean | null = null;
+  /** 人体红外：true 有人。 */
+  pir: boolean | null = null;
+  /** 六轴倾角（度）。 */
+  tiltX: number | null = null;
+  tiltY: number | null = null;
+  tiltZ: number | null = null;
   lid: LidState = LidState.Closed;
   charging: ChargingState = ChargingState.Idle;
   /** 电池电量百分比（0-100），null 表示设备未上报。 */
@@ -46,6 +58,21 @@ export class Nest {
   latitude: number = 0;
   address: string = '';
   updatedAt: number = 0;
+
+  /* ---------------- 阈值配置（设备管理页维护，默认值见需求文档） ---------------- */
+
+  /** 温度上限（℃），默认 40。 */
+  tempHigh: number = 40;
+  /** 温度回差（℃），默认 3。 */
+  tempHysteresis: number = 3;
+  /** 烟雾阈值，量纲与固件一致（固件 gas 为 0—100，默认告警线 50）。 */
+  smokeLimit: number = 50;
+  /** 水浸告警使能。 */
+  waterEnabled: boolean = true;
+  /** 倾角阈值（度），默认 15。 */
+  tiltLimit: number = 15;
+  /** 上报周期（秒）。 */
+  reportPeriod: number = 3;
 
   /**
    * 复制机巢。
@@ -61,6 +88,13 @@ export class Nest {
     copy.temperature = this.temperature;
     copy.humidity = this.humidity;
     copy.illuminance = this.illuminance;
+    copy.smoke = this.smoke;
+    copy.waterLeak = this.waterLeak;
+    copy.doorMagnet = this.doorMagnet;
+    copy.pir = this.pir;
+    copy.tiltX = this.tiltX;
+    copy.tiltY = this.tiltY;
+    copy.tiltZ = this.tiltZ;
     copy.lid = this.lid;
     copy.charging = this.charging;
     copy.battery = this.battery;
@@ -69,6 +103,12 @@ export class Nest {
     copy.latitude = this.latitude;
     copy.address = this.address;
     copy.updatedAt = this.updatedAt;
+    copy.tempHigh = this.tempHigh;
+    copy.tempHysteresis = this.tempHysteresis;
+    copy.smokeLimit = this.smokeLimit;
+    copy.waterEnabled = this.waterEnabled;
+    copy.tiltLimit = this.tiltLimit;
+    copy.reportPeriod = this.reportPeriod;
     return copy;
   }
 }
@@ -82,6 +122,13 @@ export interface NestDto {
   temperature?: number | null;
   humidity?: number | null;
   illuminance?: number | null;
+  smoke?: number | null;
+  waterLeak?: boolean | null;
+  doorMagnet?: boolean | null;
+  pir?: boolean | null;
+  tiltX?: number | null;
+  tiltY?: number | null;
+  tiltZ?: number | null;
   lid?: string;
   charging?: string;
   battery?: number | null;
@@ -90,6 +137,12 @@ export interface NestDto {
   latitude?: number;
   address?: string;
   updatedAt?: number;
+  tempHigh?: number;
+  tempHysteresis?: number;
+  smokeLimit?: number;
+  waterEnabled?: boolean;
+  tiltLimit?: number;
+  reportPeriod?: number;
 }
 
 /**
@@ -156,6 +209,13 @@ export function nestFromDto(dto: NestDto): Nest {
   nest.temperature = dto.temperature === undefined ? null : dto.temperature;
   nest.humidity = dto.humidity === undefined ? null : dto.humidity;
   nest.illuminance = dto.illuminance === undefined ? null : dto.illuminance;
+  nest.smoke = dto.smoke === undefined ? null : dto.smoke;
+  nest.waterLeak = dto.waterLeak === undefined ? null : dto.waterLeak;
+  nest.doorMagnet = dto.doorMagnet === undefined ? null : dto.doorMagnet;
+  nest.pir = dto.pir === undefined ? null : dto.pir;
+  nest.tiltX = dto.tiltX === undefined ? null : dto.tiltX;
+  nest.tiltY = dto.tiltY === undefined ? null : dto.tiltY;
+  nest.tiltZ = dto.tiltZ === undefined ? null : dto.tiltZ;
   nest.lid = lidStateOf(dto.lid);
   nest.charging = chargingStateOf(dto.charging);
   nest.battery = dto.battery === undefined ? null : dto.battery;
@@ -164,6 +224,12 @@ export function nestFromDto(dto: NestDto): Nest {
   nest.latitude = dto.latitude === undefined ? 0 : dto.latitude;
   nest.address = dto.address === undefined ? '' : dto.address;
   nest.updatedAt = dto.updatedAt === undefined ? 0 : dto.updatedAt;
+  nest.tempHigh = dto.tempHigh === undefined ? 40 : dto.tempHigh;
+  nest.tempHysteresis = dto.tempHysteresis === undefined ? 3 : dto.tempHysteresis;
+  nest.smokeLimit = dto.smokeLimit === undefined ? 50 : dto.smokeLimit;
+  nest.waterEnabled = dto.waterEnabled === undefined ? true : dto.waterEnabled;
+  nest.tiltLimit = dto.tiltLimit === undefined ? 15 : dto.tiltLimit;
+  nest.reportPeriod = dto.reportPeriod === undefined ? 3 : dto.reportPeriod;
   return nest;
 }
 
@@ -182,6 +248,13 @@ export function nestToDto(nest: Nest): NestDto {
     temperature: nest.temperature,
     humidity: nest.humidity,
     illuminance: nest.illuminance,
+    smoke: nest.smoke,
+    waterLeak: nest.waterLeak,
+    doorMagnet: nest.doorMagnet,
+    pir: nest.pir,
+    tiltX: nest.tiltX,
+    tiltY: nest.tiltY,
+    tiltZ: nest.tiltZ,
     lid: nest.lid,
     charging: nest.charging,
     battery: nest.battery,
@@ -189,7 +262,13 @@ export function nestToDto(nest: Nest): NestDto {
     longitude: nest.longitude,
     latitude: nest.latitude,
     address: nest.address,
-    updatedAt: nest.updatedAt
+    updatedAt: nest.updatedAt,
+    tempHigh: nest.tempHigh,
+    tempHysteresis: nest.tempHysteresis,
+    smokeLimit: nest.smokeLimit,
+    waterEnabled: nest.waterEnabled,
+    tiltLimit: nest.tiltLimit,
+    reportPeriod: nest.reportPeriod
   };
   return dto;
 }

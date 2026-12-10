@@ -1,6 +1,7 @@
 import { AuthError, AuthResult } from '../../model/Auth';
 import { Validators, ValidationError } from '../../common/Validators';
 import { Dimens } from '../../theme/Dimens';
+import { AppMaterial } from '../../common/AppMaterial';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { AppButton, ButtonKind } from '../../components/AppButton';
 import { AppIconButton } from '../../components/AppIconButton';
@@ -16,7 +17,8 @@ enum AuthMode {
 @Component
 export struct LoginSheet {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
-  @Prop bottomInset: number = 0;
+  /** 底部手势区高度，由窗口层统一发布。 */
+  @StorageProp('safeAreaBottom') bottomInset: number = 0;
 
   onLogin: (username: string, password: string, remember: boolean) => AuthResult =
     (username: string, password: string, remember: boolean): AuthResult => AuthResult.success();
@@ -310,6 +312,7 @@ export struct LoginSheet {
     .padding({ bottom: Dimens.GAP_SM + this.bottomInset })
     .borderRadius({ topLeft: 30, topRight: 30 })
     .backgroundColor(this.scheme().pageBackground)
+    .systemMaterial(AppMaterial.panel())
     .shadow({ radius: 40, color: this.scheme().shadow, offsetX: 0, offsetY: -8 })
   }
 }

@@ -4,5 +4,7 @@ export enum NestCommand {
   CloseLid = 'closeLid',
   StartCharging = 'startCharging',
   StopCharging = 'stopCharging',
+  Takeoff = 'takeoff',
+  Land = 'land',
   EmergencyStop = 'emergencyStop'
 }

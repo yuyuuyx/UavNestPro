@@ -17,8 +17,10 @@ import {
 import { AuthError, AuthResult } from '../model/Auth';
 import {
   AlertDto,
+  AlertLevel,
   AlertRecord,
   AlertState,
+  AlertType,
   alertFromDto,
   alertToDto
 } from '../model/Alert';
@@ -35,6 +37,7 @@ import {
   WorkMode
 } from '../model/Nest';
 import { PreferencesStore } from './PreferencesStore';
+import { DeviceEvent, LinkConfig, TelemetrySnapshot } from '../link/DeviceLink';
 import { createBuiltinAccounts, createDefaultAlerts, createDefaultNests, DEMO_NEST_BATTERY } from './SeedData';
 import { ThemeMode, themeModeOf } from '../theme/AppTheme';
 
@@ -65,6 +68,9 @@ export class AppRepository {
   private notificationsEnabled: boolean = true;
   private failedAttempts: number = 0;
   private lockUntil: number = 0;
+  private linkConfig: LinkConfig = new LinkConfig();
+  /** 遥测高频刷新，持久化按秒节流，避免每 3 秒写一次存储。 */
+  private lastTelemetryPersist: number = 0;
 
   /**
    * 获取单例。
@@ -94,7 +100,9 @@ export class AppRepository {
 
     this.loadAccounts();
     this.loadNests();
+    this.repairNestCoordinates();
     this.loadAlerts();
+    this.linkConfig = this.readLinkConfig();
     this.logs = this.readLogs();
     this.session = this.restoreSession();
     if (this.logs.length === 0) {
@@ -426,6 +434,122 @@ export class AppRepository {
   }
 
   /**
+   * 确保接入配置对应的机巢存在；没有就按设备 ID 自动建档。
+   *
+   * 开发板连上后不需要手工「添加机巢」：只要填了设备 ID，这里补一条记录，
+   * 后续属性上报就会按设备 ID 落到这台机巢上。
+   *
+   * @param deviceId 设备 ID
+   * @returns 对应机巢；设备 ID 为空时返回 null
+   */
+  ensureLinkedNest(deviceId: string): Nest | null {
+    const nest: Nest | null = this.ensureNestEntity(deviceId);
+    return nest === null ? null : nest.clone();
+  }
+
+  /**
+   * 取设备对应的机巢实体，不存在就自动建档。
+   *
+   * @param deviceId 设备 ID
+   * @returns 内部机巢对象；设备 ID 为空时返回 null
+   */
+  private ensureNestEntity(deviceId: string): Nest | null {
+    const id: string = deviceId.trim();
+    if (id.length === 0) {
+      return null;
+    }
+    for (const nest of this.nests) {
+      if (nest.deviceId.trim().toLowerCase() === id.toLowerCase()) {
+        return nest;
+      }
+    }
+    const nest: Nest = new Nest();
+    nest.id = this.createId('n');
+    nest.name = this.uniqueNestName('开发板机巢');
+    nest.deviceId = id;
+    nest.status = NestStatus.Offline;
+    nest.temperature = null;
+    nest.humidity = null;
+    nest.illuminance = null;
+    nest.lid = LidState.Closed;
+    nest.charging = ChargingState.Idle;
+    nest.battery = null;
+    nest.mode = WorkMode.Auto;
+    // 开发板没有定位模块，坐标沿用已有设备或西安校区默认点，避免出现 0,0
+    const fallback: Nest | null = this.firstLocatedNest();
+    nest.longitude = fallback === null ? 108.9465 : fallback.longitude;
+    nest.latitude = fallback === null ? 34.3268 : fallback.latitude;
+    nest.address = '西安市阎良区 · 设备 ' + id;
+    nest.updatedAt = Date.now();
+    this.nests.unshift(nest);
+    this.persistNests();
+    this.appendLog(LogKind.NestAdded, nest.name, id);
+    return nest;
+  }
+
+  /**
+   * 修复历史数据里坐标为 0,0 的机巢（开发板没有定位模块时自动建档留下的）。
+   */
+  private repairNestCoordinates(): void {
+    const fallback: Nest | null = this.firstLocatedNest();
+    const longitude: number = fallback === null ? 108.9465 : fallback.longitude;
+    const latitude: number = fallback === null ? 34.3268 : fallback.latitude;
+    let changed: boolean = false;
+    for (const nest of this.nests) {
+      if (nest.longitude === 0 && nest.latitude === 0) {
+        nest.longitude = longitude;
+        nest.latitude = latitude;
+        if (nest.address.startsWith('设备 ')) {
+          nest.address = '西安市阎良区 · ' + nest.address;
+        }
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.persistNests();
+    }
+  }
+
+  /**
+   * 找一个已有坐标的机巢，供新建设备继承。
+   *
+   * @returns 机巢；没有有效坐标时返回 null
+   */
+  private firstLocatedNest(): Nest | null {
+    for (const nest of this.nests) {
+      if (nest.longitude !== 0 || nest.latitude !== 0) {
+        return nest;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 生成不重名的机巢名。
+   *
+   * @param base 基础名
+   * @returns 可用名称
+   */
+  private uniqueNestName(base: string): string {
+    let name: string = base;
+    let index: number = 2;
+    while (true) {
+      let taken: boolean = false;
+      for (const nest of this.nests) {
+        if (nest.name === name) {
+          taken = true;
+          break;
+        }
+      }
+      if (!taken) {
+        return name;
+      }
+      name = base + ' ' + index.toString();
+      index += 1;
+    }
+  }
+
+  /**
    * 批量删除机巢。
    *
    * @param nestIds ID 列表
@@ -475,6 +599,14 @@ export class AppRepository {
       if (nest.status === NestStatus.Charging) {
         nest.status = NestStatus.Online;
       }
+    } else if (command === NestCommand.Takeoff) {
+      nest.lid = LidState.Open;
+      nest.charging = ChargingState.Idle;
+      nest.status = NestStatus.Online;
+    } else if (command === NestCommand.Land) {
+      nest.lid = LidState.Closed;
+      nest.charging = ChargingState.Idle;
+      nest.status = NestStatus.Online;
     } else {
       nest.status = NestStatus.Offline;
       nest.charging = ChargingState.Idle;
@@ -506,6 +638,216 @@ export class AppRepository {
     this.persistNests();
     this.appendLog(LogKind.SelfCheck, result.deviceCount.toString(), result.alarmCount.toString());
     return result;
+  }
+
+  /* ---------------- 设备接入 ---------------- */
+
+  /**
+   * 读取设备接入配置。
+   *
+   * @returns 配置副本
+   */
+  getLinkConfig(): LinkConfig {
+    return this.linkConfig.clone();
+  }
+
+  /**
+   * 保存设备接入配置。
+   *
+   * @param config 配置
+   */
+  saveLinkConfig(config: LinkConfig): void {
+    this.linkConfig = config.clone();
+    this.store.putString(AppConstants.KEY_LINK_HOST, this.linkConfig.host.trim());
+    this.store.putNumber(AppConstants.KEY_LINK_PORT, this.linkConfig.port);
+    this.store.putString(AppConstants.KEY_LINK_USER, this.linkConfig.username);
+    this.store.putString(AppConstants.KEY_LINK_PASS, this.linkConfig.password);
+    this.store.putString(AppConstants.KEY_LINK_DEVICE, this.linkConfig.deviceId.trim());
+    this.store.putBoolean(AppConstants.KEY_LINK_AUTO, this.linkConfig.autoConnect);
+  }
+
+  /**
+   * 应用一次属性上报。
+   *
+   * 设备 ID 与配置一致时更新对应机巢，否则回退到列表第一台，保证单机巢场景也能联动。
+   * 遥测属于高频数据，持久化按 10 秒节流，避免每 3 秒写一次存储。
+   *
+   * @param snapshot 遥测快照
+   * @returns 被更新的机巢 ID；没有可更新对象时返回空串
+   */
+  applyTelemetry(snapshot: TelemetrySnapshot): string {
+    // 优先按报文实际主题里的设备 ID 找人，找不到就自动建档；没有设备 ID 再回退到配置对应的机巢
+    const nest: Nest | null = snapshot.deviceId.length > 0
+      ? this.ensureNestEntity(snapshot.deviceId)
+      : this.resolveLinkedNest();
+    if (nest === null) {
+      return '';
+    }
+    if (!Number.isNaN(snapshot.temperature)) {
+      nest.temperature = snapshot.temperature;
+    }
+    if (!Number.isNaN(snapshot.humidity)) {
+      nest.humidity = snapshot.humidity;
+    }
+    if (!Number.isNaN(snapshot.illuminance)) {
+      nest.illuminance = snapshot.illuminance;
+    }
+    if (!Number.isNaN(snapshot.smoke)) {
+      nest.smoke = snapshot.smoke;
+    }
+    if (!Number.isNaN(snapshot.tiltX)) {
+      nest.tiltX = snapshot.tiltX;
+    }
+    if (!Number.isNaN(snapshot.tiltY)) {
+      nest.tiltY = snapshot.tiltY;
+    }
+    if (!Number.isNaN(snapshot.tiltZ)) {
+      nest.tiltZ = snapshot.tiltZ;
+    }
+    if (snapshot.waterLeak >= 0) {
+      nest.waterLeak = snapshot.waterLeak === 1;
+    }
+    if (snapshot.doorMagnet >= 0) {
+      nest.doorMagnet = snapshot.doorMagnet === 1;
+    }
+    if (snapshot.pir >= 0) {
+      nest.pir = snapshot.pir === 1;
+    }
+    if (snapshot.lidOpen >= 0) {
+      nest.lid = snapshot.lidOpen === 1 ? LidState.Open : LidState.Closed;
+    }
+    if (snapshot.charging >= 0) {
+      nest.charging = snapshot.charging === 1 ? ChargingState.Charging : ChargingState.Idle;
+    }
+    if (snapshot.mode.length > 0) {
+      nest.mode = snapshot.mode === 'manual' ? WorkMode.Manual : WorkMode.Auto;
+    }
+    nest.status = nest.charging === ChargingState.Charging ? NestStatus.Charging : NestStatus.Online;
+    nest.updatedAt = snapshot.timestamp > 0 ? snapshot.timestamp : Date.now();
+
+    const now: number = Date.now();
+    if (now - this.lastTelemetryPersist > 10000) {
+      this.lastTelemetryPersist = now;
+      this.persistNests();
+    }
+    return nest.id;
+  }
+
+  /**
+   * 处理设备上报的告警事件：按类型与级别入库，60 秒内同类型只记一条。
+   *
+   * @param event 事件
+   * @returns 新增的告警；被合并或设备不存在时返回 null
+   */
+  ingestDeviceEvent(event: DeviceEvent): AlertRecord | null {
+    const nest: Nest | null = event.deviceId.length > 0
+      ? this.ensureNestEntity(event.deviceId)
+      : this.resolveLinkedNest();
+    if (nest === null) {
+      return null;
+    }
+    const type: AlertType = AppRepository.alertTypeOfEvent(event.type);
+    const time: number = event.time > 0 ? event.time : Date.now();
+    for (const existing of this.alerts) {
+      if (existing.nestId === nest.id && existing.type === type &&
+        Math.abs(time - existing.time) < AppConstants.ALERT_DEDUPE_WINDOW_MS) {
+        return null;
+      }
+    }
+    const alert: AlertRecord = new AlertRecord();
+    alert.id = this.createId('a');
+    alert.nestId = nest.id;
+    alert.type = type;
+    alert.level = AppRepository.alertLevelOfEvent(event.level, type);
+    alert.value = event.value;
+    alert.threshold = event.threshold;
+    alert.unit = AppRepository.unitOfEvent(type);
+    alert.binary = type === AlertType.Water || type === AlertType.Intrusion;
+    alert.time = time;
+    alert.state = AlertState.Pending;
+    alert.read = false;
+    this.alerts.unshift(alert);
+    if (this.alerts.length > AppConstants.MAX_ALERT_COUNT) {
+      this.alerts = this.alerts.slice(0, AppConstants.MAX_ALERT_COUNT);
+    }
+    this.persistAlerts();
+    return alert;
+  }
+
+  /**
+   * 找到与当前接入配置对应的机巢。
+   *
+   * @returns 机巢；没有任何机巢时返回 null
+   */
+  private resolveLinkedNest(): Nest | null {
+    const deviceId: string = this.linkConfig.deviceId.trim().toLowerCase();
+    if (deviceId.length > 0) {
+      for (const nest of this.nests) {
+        if (nest.deviceId.trim().toLowerCase() === deviceId) {
+          return nest;
+        }
+      }
+    }
+    return this.nests.length > 0 ? this.nests[0] : null;
+  }
+
+  private static alertTypeOfEvent(raw: string): AlertType {
+    const type: string = raw.trim().toLowerCase();
+    if (type === 'over_temp' || type === 'temperature' || type === 'over_temperature') {
+      return AlertType.Temperature;
+    }
+    if (type === 'smoke' || type === 'gas') {
+      return AlertType.Smoke;
+    }
+    if (type === 'water_leak' || type === 'water' || type === 'leak') {
+      return AlertType.Water;
+    }
+    if (type === 'tilt' || type === 'fall') {
+      return AlertType.Tilt;
+    }
+    if (type === 'intrusion' || type === 'pir' || type === 'human') {
+      return AlertType.Intrusion;
+    }
+    return AlertType.LidTimeout;
+  }
+
+  private static alertLevelOfEvent(raw: string, type: AlertType): AlertLevel {
+    const level: string = raw.trim().toLowerCase();
+    if (level === 'critical' || level === 'severe' || level === 'fatal') {
+      return AlertLevel.Critical;
+    }
+    if (level === 'warning' || level === 'warn' || level === 'major') {
+      return AlertLevel.Warning;
+    }
+    if (level === 'info' || level === 'minor') {
+      return AlertLevel.Info;
+    }
+    // 设备未给级别时按类型兜底：火情 / 漏水 / 入侵按严重处理
+    if (type === AlertType.Smoke || type === AlertType.Water || type === AlertType.Intrusion) {
+      return AlertLevel.Critical;
+    }
+    return AlertLevel.Warning;
+  }
+
+  private static unitOfEvent(type: AlertType): string {
+    if (type === AlertType.Temperature) {
+      return '℃';
+    }
+    if (type === AlertType.Tilt) {
+      return '°';
+    }
+    return '';
+  }
+
+  private readLinkConfig(): LinkConfig {
+    const config: LinkConfig = new LinkConfig();
+    config.host = this.store.getString(AppConstants.KEY_LINK_HOST, '');
+    config.port = this.store.getNumber(AppConstants.KEY_LINK_PORT, 1883);
+    config.username = this.store.getString(AppConstants.KEY_LINK_USER, '');
+    config.password = this.store.getString(AppConstants.KEY_LINK_PASS, '');
+    config.deviceId = this.store.getString(AppConstants.KEY_LINK_DEVICE, '');
+    config.autoConnect = this.store.getBoolean(AppConstants.KEY_LINK_AUTO, true);
+    return config;
   }
 
   /* ---------------- 告警 ---------------- */
