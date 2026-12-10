@@ -15,6 +15,10 @@
     {
       "name": "location_reason",
       "value": "用于在机巢地图上定位您当前的位置"
+    },
+    {
+      "name": "camera_reason",
+      "value": "用于扫描设备二维码，快速接入机巢"
     }
   ]
 }

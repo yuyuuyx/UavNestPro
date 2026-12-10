@@ -47,4 +47,16 @@ export class Dimens {
   static readonly FULLSCREEN_LIST_HEIGHT: number = 246;
   static readonly AVATAR_SIZE: number = 52;
   static readonly BADGE_SIZE: number = 14;
+
+  /** 首页 Banner 高度（宽屏 / 窄屏）。 */
+  static readonly HOME_BANNER_WIDE: number = 240;
+  static readonly HOME_BANNER_NARROW: number = 190;
+  /** 首页大卡片圆角。 */
+  static readonly HOME_CARD_RADIUS: number = 22;
+  /** 首页区块间距。 */
+  static readonly HOME_SECTION_GAP: number = 16;
+  /** 首页统计卡高度。 */
+  static readonly HOME_STAT_HEIGHT: number = 104;
+  /** 重点机巢 3D 预览高度。 */
+  static readonly HOME_FEATURED_MEDIA: number = 150;
 }

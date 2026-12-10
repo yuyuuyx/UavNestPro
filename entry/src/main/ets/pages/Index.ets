@@ -1,4 +1,5 @@
-import { emitter } from '@kit.BasicServicesKit';
+﻿import { BusinessError, emitter } from '@kit.BasicServicesKit';
+import { scanBarcode } from '@kit.ScanKit';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { AuthResult } from '../model/Auth';
@@ -768,6 +769,23 @@ struct Index {
     this.linkVisible = true;
   }
 
+  /** 扫码：识别设备编号/接入配置并打开设备接入页。 */
+  private startScan(): void {
+    scanBarcode.startScanForResult(getContext(this)).then((result) => {
+      const value: string = result.originalValue;
+      if (value.length === 0) {
+        this.toast('未识别到有效内容');
+        return;
+      }
+      this.toast('扫码结果：' + value);
+      if (value.indexOf('DN-') >= 0 || value.indexOf('mqtt') >= 0 || value.indexOf('device') >= 0) {
+        this.openLinkSettings();
+      }
+    }).catch((error: BusinessError) => {
+      this.toast('扫码未完成：' + error.message);
+    });
+  }
+
   private connectWithConfig(config: LinkConfig): void {
     this.repository.saveLinkConfig(config);
     this.linkConfig = config;
@@ -838,6 +856,7 @@ struct Index {
       onToast: (message: string) => this.toast(message),
       linkText: this.linkText,
       onOpenLink: () => this.openLinkSettings(),
+      onScan: () => this.startScan(),
       onSelfCheck: () => this.selfCheck(),
       onRefresh: () => this.refresh(),
       onDeleteNests: (nestIds: string[]) => this.deleteNests(nestIds),

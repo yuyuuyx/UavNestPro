@@ -1,18 +1,22 @@
-import { AlertRecord } from '../../model/Alert';
+﻿import { AlertRecord } from '../../model/Alert';
 import { Nest, NestStatus } from '../../model/Nest';
 import { HomeSummary } from '../../viewmodel/HomeSummary';
 import { countByStatus, filterNests, HomeFilter } from '../../viewmodel/NestFilter';
 import { Dimens } from '../../theme/Dimens';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { EmptyState } from '../../components/EmptyState';
+import { EnvOverviewCard } from '../../components/EnvOverviewCard';
+import { FeaturedNestCard } from '../../components/FeaturedNestCard';
 import { FilterChip } from '../../components/FilterChip';
-import { MetricTile } from '../../components/MetricTile';
+import { HomeBanner } from '../../components/HomeBanner';
+import { HomeStatCard } from '../../components/HomeStatCard';
 import { NestCard } from '../../components/NestCard';
 import { QuickActionButton } from '../../components/QuickActionButton';
 import { SearchField } from '../../components/SearchField';
 import { SectionHeader } from '../../components/SectionHeader';
+import { mediaquery } from '@kit.ArkUI';
 
-/** 首页：概览指标、状态筛选与机巢列表。 */
+/** 首页：Banner、概览统计、环境与重点机巢、设备列表。 */
 @Component
 export struct HomeTab {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
@@ -40,8 +44,29 @@ export struct HomeTab {
   };
   onRefresh: () => void = () => {
   };
+  onViewAll: () => void = () => {
+  };
 
   @State private filter: HomeFilter = HomeFilter.All;
+  @State private wide: boolean = false;
+
+  private wideListener: mediaquery.MediaQueryListener = mediaquery.matchMediaSync('(min-width: 600vp)');
+
+  aboutToAppear(): void {
+    this.wide = this.wideListener.matches;
+    this.wideListener.on('change', this.onWideChange);
+    setTimeout(() => {
+      this.wide = this.wideListener.matches;
+    }, 200);
+  }
+
+  aboutToDisappear(): void {
+    this.wideListener.off('change', this.onWideChange);
+  }
+
+  private onWideChange = (result: mediaquery.MediaQueryResult): void => {
+    this.wide = result.matches;
+  };
 
   private scheme(): ColorScheme {
     return schemeOf(themeModeOf(this.themeMode));
@@ -59,18 +84,27 @@ export struct HomeTab {
     return this.selectedIds.includes(nestId);
   }
 
-  /**
-   * 读数指纹。
-   *
-   * ForEach 只按 key 判定是否需要重建，设备时钟不可信时 updatedAt 可能不变，
-   * 因此把实时读数拼进 key，保证数值变化一定能刷新卡片。
-   *
-   * @param nest 机巢
-   * @returns 指纹字符串
-   */
+  /** 重点机巢：告警优先，其次在线，最后取第一台。 */
+  private featured(): Nest | null {
+    if (this.nests.length === 0) {
+      return null;
+    }
+    for (const nest of this.nests) {
+      if (nest.status === NestStatus.Alarm) {
+        return nest;
+      }
+    }
+    for (const nest of this.nests) {
+      if (nest.status === NestStatus.Online) {
+        return nest;
+      }
+    }
+    return this.nests[0];
+  }
+
   private readingKey(nest: Nest): string {
     const numberText: (value: number | null) => string = (value: number | null): string =>
-    value === null ? '-' : value.toFixed(1);
+      value === null ? '-' : value.toFixed(1);
     return numberText(nest.temperature) + ',' + numberText(nest.humidity) + ',' +
       numberText(nest.illuminance) + ',' + numberText(nest.smoke) + ',' + numberText(nest.tiltX) + ',' +
       (nest.waterLeak === null ? '-' : (nest.waterLeak ? '1' : '0')) + ',' +
@@ -78,13 +112,192 @@ export struct HomeTab {
       (nest.doorMagnet === null ? '-' : (nest.doorMagnet ? '1' : '0'));
   }
 
+  @Builder
+  private statRow() {
+    Row({ space: Dimens.GAP_SM }) {
+      HomeStatCard({
+        symbol: $r('sys.symbol.house'),
+        value: this.summary().total.toString(),
+        label: '设备总数',
+        accent: '#2563EB',
+        gradientStart: this.scheme().statBlueStart,
+        gradientEnd: this.scheme().statBlueEnd
+      })
+      HomeStatCard({
+        symbol: $r('sys.symbol.checkmark_circle'),
+        value: this.summary().online.toString(),
+        label: '在线运行',
+        accent: '#16A34A',
+        gradientStart: this.scheme().statGreenStart,
+        gradientEnd: this.scheme().statGreenEnd
+      })
+      HomeStatCard({
+        symbol: $r('sys.symbol.exclamationmark_triangle'),
+        value: this.summary().alarm.toString(),
+        label: '告警设备',
+        accent: '#EF4444',
+        gradientStart: this.scheme().statRedStart,
+        gradientEnd: this.scheme().statRedEnd
+      })
+      HomeStatCard({
+        symbol: $r('sys.symbol.bolt'),
+        value: this.summary().charging.toString(),
+        label: '充电中',
+        accent: '#F59E0B',
+        gradientStart: this.scheme().statAmberStart,
+        gradientEnd: this.scheme().statAmberEnd
+      })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  private stats() {
+    if (this.wide) {
+      this.statRow()
+    } else {
+      Column({ space: Dimens.GAP_SM }) {
+        Row({ space: Dimens.GAP_SM }) {
+          HomeStatCard({
+            symbol: $r('sys.symbol.house'),
+            value: this.summary().total.toString(),
+            label: '设备总数',
+            accent: '#2563EB',
+            gradientStart: this.scheme().statBlueStart,
+            gradientEnd: this.scheme().statBlueEnd
+          })
+          HomeStatCard({
+            symbol: $r('sys.symbol.checkmark_circle'),
+            value: this.summary().online.toString(),
+            label: '在线运行',
+            accent: '#16A34A',
+            gradientStart: this.scheme().statGreenStart,
+            gradientEnd: this.scheme().statGreenEnd
+          })
+        }
+        Row({ space: Dimens.GAP_SM }) {
+          HomeStatCard({
+            symbol: $r('sys.symbol.exclamationmark_triangle'),
+            value: this.summary().alarm.toString(),
+            label: '告警设备',
+            accent: '#EF4444',
+            gradientStart: this.scheme().statRedStart,
+            gradientEnd: this.scheme().statRedEnd
+          })
+          HomeStatCard({
+            symbol: $r('sys.symbol.bolt'),
+            value: this.summary().charging.toString(),
+            label: '充电中',
+            accent: '#F59E0B',
+            gradientStart: this.scheme().statAmberStart,
+            gradientEnd: this.scheme().statAmberEnd
+          })
+        }
+      }
+      .width('100%')
+    }
+  }
+
+  @Builder
+  private hero() {
+    Column({ space: Dimens.HOME_SECTION_GAP }) {
+      HomeBanner({
+        bannerHeight: this.wide ? Dimens.HOME_BANNER_WIDE : Dimens.HOME_BANNER_NARROW,
+        onLearnMore: (index: number) => {
+          const nest: Nest | null = this.featured();
+          if (nest !== null) {
+            this.onOpen(nest.id);
+          }
+        }
+      })
+
+      this.stats()
+
+      Row({ space: Dimens.GAP_SM }) {
+        QuickActionButton({
+          symbol: $r('sys.symbol.checkmark_circle'),
+          label: '一键自检',
+          primary: true,
+          onTap: () => this.onSelfCheck()
+        })
+        QuickActionButton({
+          symbol: $r('sys.symbol.arrow_clockwise'),
+          label: '刷新状态',
+          onTap: () => this.onRefresh()
+        })
+      }
+      .width('100%')
+
+      if (this.wide) {
+        Row({ space: Dimens.HOME_SECTION_GAP }) {
+          EnvOverviewCard({
+            nests: this.nests,
+            averageTemperature: this.summary().averageTemperature,
+            averageHumidity: this.summary().averageHumidity,
+            averageIlluminance: this.summary().averageIlluminance,
+            onDetail: () => {
+              const nest: Nest | null = this.featured();
+              if (nest !== null) {
+                this.onOpen(nest.id);
+              }
+            }
+          })
+            .layoutWeight(3)
+
+          FeaturedNestCard({
+            nest: this.featured() ?? new Nest(),
+            onOpen: () => {
+              const nest: Nest | null = this.featured();
+              if (nest !== null) {
+                this.onOpen(nest.id);
+              }
+            },
+            onViewAll: () => this.onViewAll()
+          })
+            .layoutWeight(2)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+      } else {
+        EnvOverviewCard({
+          nests: this.nests,
+          averageTemperature: this.summary().averageTemperature,
+          averageHumidity: this.summary().averageHumidity,
+          averageIlluminance: this.summary().averageIlluminance,
+          onDetail: () => {
+            const nest: Nest | null = this.featured();
+            if (nest !== null) {
+              this.onOpen(nest.id);
+            }
+          }
+        })
+        FeaturedNestCard({
+          nest: this.featured() ?? new Nest(),
+          onOpen: () => {
+            const nest: Nest | null = this.featured();
+            if (nest !== null) {
+              this.onOpen(nest.id);
+            }
+          },
+          onViewAll: () => this.onViewAll()
+        })
+      }
+
+    }
+    .width('100%')
+  }
+
   build() {
-    Column() {
+    Column({ space: Dimens.GAP_MD }) {
+      if (!this.selectMode && !this.searchMode) {
+        this.hero()
+      }
+
       if (this.searchMode) {
         Row({ space: Dimens.GAP_SM }) {
           SearchField({
             value: this.query,
-            placeholder: '搜索',
+            placeholder: '搜索机巢名称、编号或地址',
             onValueChange: (value: string) => this.onQueryChange(value)
           })
           Text('取消')
@@ -93,7 +306,6 @@ export struct HomeTab {
             .onClick(() => this.onCloseSearch())
         }
         .width('100%')
-        .margin({ bottom: Dimens.GAP_MD })
       }
 
       Row({ space: 18 }) {
@@ -124,79 +336,8 @@ export struct HomeTab {
       }
       .width('100%')
 
-      Row({ space: Dimens.GAP_SM }) {
-        MetricTile({
-          symbol: $r('sys.symbol.house'),
-          value: this.summary().total.toString(),
-          label: '机巢总数'
-        })
-        MetricTile({
-          symbol: $r('sys.symbol.checkmark_circle'),
-          value: this.summary().online.toString(),
-          label: '在线运行',
-          accent: this.scheme().statusOnline
-        })
-        MetricTile({
-          symbol: $r('sys.symbol.exclamationmark_triangle'),
-          value: this.summary().alarm.toString(),
-          label: '告警设备',
-          accent: this.scheme().statusAlarm
-        })
-        MetricTile({
-          symbol: $r('sys.symbol.bolt'),
-          value: this.summary().charging.toString(),
-          label: '充电中',
-          accent: this.scheme().statusCharging
-        })
-      }
-      .width('100%')
-      .margin({ top: Dimens.GAP_MD })
-
-      Row({ space: Dimens.GAP_SM }) {
-        MetricTile({
-          symbol: $r('sys.symbol.wifi_slash'),
-          value: this.summary().offline.toString(),
-          label: '离线设备',
-          accent: this.scheme().statusOffline
-        })
-        MetricTile({
-          symbol: $r('sys.symbol.thermometer'),
-          value: this.summary().averageTemperature,
-          label: '平均温度'
-        })
-        MetricTile({
-          symbol: $r('sys.symbol.drop'),
-          value: this.summary().averageHumidity,
-          label: '平均湿度'
-        })
-        MetricTile({
-          symbol: $r('sys.symbol.bell'),
-          value: this.summary().pendingAlerts.toString(),
-          label: '未处理告警',
-          accent: this.scheme().statusAlarm
-        })
-      }
-      .width('100%')
-      .margin({ top: Dimens.GAP_SM })
-
-      Row({ space: Dimens.GAP_MD }) {
-        QuickActionButton({
-          symbol: $r('sys.symbol.checkmark_circle'),
-          label: '一键自检',
-          primary: true,
-          onTap: () => this.onSelfCheck()
-        })
-        QuickActionButton({
-          symbol: $r('sys.symbol.arrow_clockwise'),
-          label: '刷新状态',
-          onTap: () => this.onRefresh()
-        })
-      }
-      .width('100%')
-      .margin({ top: Dimens.GAP_LG })
-
       SectionHeader({
-        title: this.searchMode ? '搜索结果' : '机巢',
+        title: this.searchMode ? '搜索结果' : '机巢设备',
         countText: '共 ' + this.visibleNests().length.toString() + ' 台',
         actionLabel: this.canManage ? '添加' : '',
         onAction: () => this.onAdd()
@@ -220,7 +361,6 @@ export struct HomeTab {
             })
           }, (nest: Nest) => nest.id + '_' + nest.status.toString() + '_' + nest.updatedAt.toString() + '_' +
             nest.lid.toString() + '_' + nest.charging.toString() + '_' + nest.mode.toString() +
-            // 读数参与 key：设备时钟不可信时 updatedAt 不变，靠读数变化触发卡片重建
             '_' + this.readingKey(nest) + '_' +
             (this.isSelected(nest.id) ? '_selected' : ''))
         }
@@ -236,5 +376,10 @@ export struct HomeTab {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
+    .padding({ top: 8 })
+    .linearGradient({
+      angle: 180,
+      colors: [[this.scheme().homeBackgroundTop, 0.0], [this.scheme().homeBackgroundBottom, 1.0]]
+    })
   }
 }

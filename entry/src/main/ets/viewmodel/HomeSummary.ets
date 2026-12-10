@@ -11,6 +11,7 @@ export class HomeSummary {
   pendingAlerts: number = 0;
   averageTemperature: string = '--';
   averageHumidity: string = '--';
+  averageIlluminance: string = '--';
 
   /**
    * 从机巢与告警快照计算概览。
@@ -26,6 +27,8 @@ export class HomeSummary {
     let temperatureCount: number = 0;
     let humiditySum: number = 0;
     let humidityCount: number = 0;
+    let illuminanceSum: number = 0;
+    let illuminanceCount: number = 0;
     for (const nest of nests) {
       if (nest.status === NestStatus.Online) {
         summary.online += 1;
@@ -44,6 +47,10 @@ export class HomeSummary {
         humiditySum += nest.humidity;
         humidityCount += 1;
       }
+      if (nest.illuminance !== null) {
+        illuminanceSum += nest.illuminance;
+        illuminanceCount += 1;
+      }
     }
     for (const alert of alerts) {
       if (alert.state === AlertState.Pending) {
@@ -52,6 +59,8 @@ export class HomeSummary {
     }
     summary.averageTemperature = temperatureCount === 0 ? '--' : (temperatureSum / temperatureCount).toFixed(1);
     summary.averageHumidity = humidityCount === 0 ? '--' : Math.round(humiditySum / humidityCount).toString();
+    summary.averageIlluminance = illuminanceCount === 0 ? '--' :
+      Math.round(illuminanceSum / illuminanceCount).toString();
     return summary;
   }
 }

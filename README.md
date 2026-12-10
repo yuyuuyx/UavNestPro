@@ -1,4 +1,4 @@
-# 无人机机巢管控系统 · HarmonyOS 原生重构版
+﻿# 无人机机巢管控系统 · HarmonyOS 原生重构版
 
 基于 **ArkTS / ArkUI** 的纯原生鸿蒙应用。界面、数据、状态管理与持久化全部使用 HarmonyOS 原生能力实现，工程内不包含 WebView、HTML、CSS、JavaScript 页面代码，也不复用原网页工程的任何资源与逻辑。
 
@@ -106,6 +106,24 @@ PageScaffold({
 - `mode(NavigationMode.Stack)` + `avoidLayoutSafeArea` 保证平板全宽、标题栏避开状态栏；`enableComponentSafeArea: false` 让内容可以滚到标题栏背后。
 
 已接入页面：首页 / 地图 / 告警 / 我的四个页签（`MainShell`）、后台日志与用户管理（自建 `List`）、机巢详情 / 传感器详情 / 设备接入设置（容器内置 `Scroll`）。
+
+### 2.5 首页视觉升级
+
+首页在保留 HDS 沉浸标题栏、`GRADIENT_BLUR`、`safeTop + 56vp` 顶部规则的前提下改成监控大屏布局：
+
+- `HomeBanner`：4 张本地场景图，`Swiper` 自动轮播 + 手势滑动 + 左右切换按钮 + 自定义指示点；拖动时暂停自动轮播；
+- `HomeStatCard`：设备总数、在线运行、告警设备、充电中四张分色统计卡，宽度 ≥ 600vp 时 4 列 + 环境/重点机巢双栏，手机窄屏为 2×2 + 单列；
+- `EnvOverviewCard`：用真实机巢温度绘制折线，展示平均温度 / 湿度 / 光照；没有历史遥测时不伪造 24 小时曲线；
+- `FeaturedNestCard`：告警优先选取重点机巢，使用 `NestSceneView` 真实 3D 渲染，指标与详情跳转沿用原逻辑；
+- 标题栏右侧新增 MQTT 状态胶囊、扫码按钮与更多菜单；扫码使用 `@kit.ScanKit`，需 `ohos.permission.CAMERA`；
+- 原有搜索、筛选、全量机巢列表、多选、长按删除、一键自检、刷新状态全部保留。
+
+Banner 图片来自 Unsplash，仅用于演示，路径 `entry/src/main/resources/base/media/home_banner_*.jpg`：
+
+- `home_banner_1.jpg`：photo-1473968512647-3e447244af8f
+- `home_banner_2.jpg`：photo-1508614589041-895b88991e3e
+- `home_banner_3.jpg`：photo-1527977966376-1c8408f9f108
+- `home_banner_4.jpg`：photo-1506947411487-a56738267384
 
 ## 三、代码规范
 

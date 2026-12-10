@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 应用主题。
  *
  * 采用语义化色板（surface / textPrimary / accent 等），界面只依赖语义而不是具体色值，
@@ -75,6 +75,23 @@ export class ColorScheme {
   avatarGradientStart: string = '#4C8DF6';
   avatarGradientEnd: string = '#2563EB';
   sensorViolet: string = '#7C3AED';
+
+  /** 首页浅蓝渐变背景。 */
+  homeBackgroundTop: string = '#EAF4FF';
+  homeBackgroundBottom: string = '#F8FBFF';
+  /** 首页玻璃卡片。 */
+  homeGlass: string = 'rgba(255, 255, 255, 0.72)';
+  homeGlassBorder: string = 'rgba(255, 255, 255, 0.88)';
+  homeHeroScrim: string = 'rgba(8, 32, 66, 0.72)';
+  /** 统计卡渐变底色。 */
+  statBlueStart: string = '#E9F2FF';
+  statBlueEnd: string = '#D7E7FF';
+  statGreenStart: string = '#E8F9F1';
+  statGreenEnd: string = '#D3F2E3';
+  statRedStart: string = '#FFF1F1';
+  statRedEnd: string = '#FFE0E0';
+  statAmberStart: string = '#FFF7E8';
+  statAmberEnd: string = '#FFEAC4';
 }
 
 function createDarkScheme(): ColorScheme {

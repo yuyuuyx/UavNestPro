@@ -1,4 +1,4 @@
-import { AlertRecord } from '../../model/Alert';
+﻿import { AlertRecord } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
 import { UserRole } from '../../model/User';
 import { HdsTabs, hdsMaterial } from '@kit.UIDesignKit';
@@ -39,6 +39,9 @@ export struct MainShell {
   @StorageProp('safeAreaBottom') bottomInset: number = 0;
   /** 设备接入状态文案。 */
   @Prop linkText: string = 'MQTT 未连接';
+  /** 顶部扫码入口。 */
+  onScan: () => void = () => {
+  };
 
   /** 打开设备接入设置。 */
   onOpenLink: () => void = () => {
@@ -175,7 +178,7 @@ export struct MainShell {
     if (this.activeTab === MainTab.Profile) {
       return this.signedIn ? '账号与设置' : '未登录 · 点击登录';
     }
-    return this.linkText;
+    return 'DRONE NEST CONTROL';
   }
 
   private isSelected(itemId: string): boolean {
@@ -339,6 +342,75 @@ export struct MainShell {
     .justifyContent(FlexAlign.Center)
   }
 
+  private linkColor(): string {
+    if (this.linkText.indexOf('已连接') >= 0) {
+      return this.scheme().success;
+    }
+    if (this.linkText.indexOf('连接中') >= 0) {
+      return this.scheme().warning;
+    }
+    if (this.linkText.indexOf('失败') >= 0) {
+      return this.scheme().danger;
+    }
+    return this.scheme().textTertiary;
+  }
+
+  private shortLinkText(): string {
+    return this.linkText;
+  }
+
+  @Builder
+  mqttPill() {
+    Row({ space: 6 }) {
+      Row()
+        .width(7)
+        .height(7)
+        .borderRadius(4)
+        .backgroundColor(this.linkColor())
+      Text(this.shortLinkText())
+        .fontSize(Dimens.FONT_CAPTION)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.scheme().textSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .height(30)
+    .padding({ left: 10, right: 12 })
+    .borderRadius(Dimens.RADIUS_PILL)
+    .backgroundColor(this.scheme().surfaceElevated)
+    .systemMaterial(AppMaterial.overlay())
+    .border({ width: 1, color: this.scheme().border })
+    .onClick(() => this.onOpenLink())
+  }
+
+  @Builder
+  moreButton() {
+    // 用容器直接承载 bindMenu：按钮自身不接 onClick，否则点击会被按钮吃掉、菜单不弹
+    Column({ space: 5 }) {
+      Row({ space: 5 }) {
+        this.menuDot()
+        this.menuDot()
+      }
+      Row({ space: 5 }) {
+        this.menuDot()
+        this.menuDot()
+      }
+    }
+    .width(Dimens.HEADER_ACTION_SIZE)
+    .height(Dimens.HEADER_ACTION_SIZE)
+    .justifyContent(FlexAlign.Center)
+    .borderRadius(Dimens.HEADER_ACTION_SIZE / 2)
+    .backgroundColor(this.scheme().surfaceElevated)
+    .systemMaterial(AppMaterial.overlay())
+    .border({ width: 1, color: this.scheme().border })
+    .shadow({ radius: 12, color: this.scheme().shadow, offsetX: 0, offsetY: 4 })
+    .bindMenu(this.moreMenu, {
+      placement: Placement.BottomRight,
+      enableArrow: false,
+      offset: { x: 0, y: 6 },
+      systemMaterial: AppMaterial.overlay()
+    })
+  }
   @Builder
   headerActions() {
     if (this.selectMode) {
@@ -359,32 +431,19 @@ export struct MainShell {
           onTap: () => this.confirmDeleteSelected()
         })
       }
-    } else if (this.signedIn && (this.activeTab === MainTab.Home || this.activeTab === MainTab.Alerts)) {
-      // 用容器直接承载 bindMenu：按钮自身不接 onClick，否则点击会被按钮吃掉、菜单不弹
-      Column({ space: 5 }) {
-        Row({ space: 5 }) {
-          this.menuDot()
-          this.menuDot()
-        }
-        Row({ space: 5 }) {
-          this.menuDot()
-          this.menuDot()
-        }
+    } else if (this.signedIn && this.activeTab === MainTab.Home) {
+      Row({ space: 8 }) {
+        this.mqttPill()
+        AppIconButton({
+          symbol: $r('sys.symbol.qrcode'),
+          buttonSize: Dimens.HEADER_ACTION_SIZE,
+          iconSize: Dimens.FONT_TITLE,
+          onTap: () => this.onScan()
+        })
+        this.moreButton()
       }
-      .width(Dimens.HEADER_ACTION_SIZE)
-      .height(Dimens.HEADER_ACTION_SIZE)
-      .justifyContent(FlexAlign.Center)
-      .borderRadius(Dimens.HEADER_ACTION_SIZE / 2)
-      .backgroundColor(this.scheme().surfaceElevated)
-      .systemMaterial(AppMaterial.overlay())
-      .border({ width: 1, color: this.scheme().border })
-      .shadow({ radius: 12, color: this.scheme().shadow, offsetX: 0, offsetY: 4 })
-      .bindMenu(this.moreMenu, {
-        placement: Placement.BottomRight,
-        enableArrow: false,
-        offset: { x: 0, y: 6 },
-        systemMaterial: AppMaterial.overlay()
-      })
+    } else if (this.signedIn && this.activeTab === MainTab.Alerts) {
+      this.moreButton()
     } else if (this.activeTab === MainTab.Map) {
       AppIconButton({
         symbol: $r('sys.symbol.arrow_clockwise'),
@@ -709,7 +768,10 @@ export struct MainShell {
         onToggleSelect: (nestId: string) => this.toggleSelect(nestId),
         onLongPress: (nestId: string) => this.confirmDeleteOne(nestId),
         onSelfCheck: () => this.onSelfCheck(),
-        onRefresh: () => this.onRefresh()
+        onRefresh: () => this.onRefresh(),
+        onViewAll: () => {
+          this.homeScroller.scrollEdge(Edge.Bottom);
+        }
       })
     } else if (tab === MainTab.Map) {
       MapTab({
