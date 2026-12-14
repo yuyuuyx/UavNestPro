@@ -33,8 +33,9 @@ export function projectNests(nests: Nest[]): MapMarker[] {
   for (const nest of nests) {
     const marker: MapMarker = new MapMarker();
     marker.nest = nest;
-    marker.leftPercent = 10 + ((nest.longitude - minLongitude) / longitudeSpan) * 80;
-    marker.topPercent = 12 + ((maxLatitude - nest.latitude) / latitudeSpan) * 68;
+    marker.leftPercent = 24 + ((nest.longitude - minLongitude) / longitudeSpan) * 48;
+    // 顶部避开标题栏与筛选轨道，底部预留附近机巢卡的空间
+    marker.topPercent = 18 + ((maxLatitude - nest.latitude) / latitudeSpan) * 50;
     markers.push(marker);
   }
   return markers;

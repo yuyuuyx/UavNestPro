@@ -14,6 +14,7 @@ import {
   sessionToDto,
   UserRole
 } from '../model/User';
+import { AlertThresholds } from '../model/AlertThresholds';
 import { AuthError, AuthResult } from '../model/Auth';
 import {
   AlertDto,
@@ -29,6 +30,7 @@ import { NestCommand } from '../model/Command';
 import {
   ChargingState,
   LidState,
+  LocalNestEdit,
   Nest,
   NestDto,
   nestFromDto,
@@ -37,14 +39,41 @@ import {
   WorkMode
 } from '../model/Nest';
 import { PreferencesStore } from './PreferencesStore';
+import { HistoryPoint } from '../model/NestHistory';
 import { DeviceEvent, LinkConfig, TelemetrySnapshot } from '../link/DeviceLink';
-import { createBuiltinAccounts, createDefaultAlerts, createDefaultNests, DEMO_NEST_BATTERY } from './SeedData';
+import {
+  createBuiltinAccounts,
+  createDefaultAlerts,
+  createDefaultNests,
+  DEMO_NEST_BATTERY,
+  DEMO_NEST_SMOKE,
+  TOURISM_NEST_IDS
+} from './SeedData';
 import { ThemeMode, themeModeOf } from '../theme/AppTheme';
+
+/** 与开发板（MQTT）相连的机巢：只有链路连接时才在线，数据只来自 MQTT。 */
+const LINKED_NEST_ID: string = 'n1';
 
 /** 自检结果。 */
 export class SelfCheckResult {
   deviceCount: number = 0;
   alarmCount: number = 0;
+}
+
+/** 本地读数对某类阈值告警的判定结果。 */
+class ReadingCheck {
+  /** 当前读数是否超过阈值。 */
+  exceeded: boolean = false;
+  /** 当前读数。 */
+  value: number = 0;
+  /** 当前阈值。 */
+  threshold: number = 0;
+  /** 展示单位。 */
+  unit: string = '';
+  /** 超限时使用的告警级别。 */
+  level: AlertLevel = AlertLevel.Warning;
+  /** 是否为开关量告警。 */
+  binary: boolean = false;
 }
 
 /**
@@ -55,15 +84,27 @@ export class SelfCheckResult {
  */
 export class AppRepository {
   private static instance: AppRepository | null = null;
+  /** 低电量阈值由告警设置页统一维护。 */
+  private static batteryLowThreshold: number = 20;
 
   private readonly store: PreferencesStore = new PreferencesStore();
+  /** 地图页常用机巢 ID，按添加顺序保存。 */
+  private favoriteNestIds: string[] = [];
   private accounts: Account[] = [];
   private logs: AuditLog[] = [];
   private nests: Nest[] = [];
   private alerts: AlertRecord[] = [];
+  /** 因未处理告警被置为告警状态的机巢；告警全部处理后恢复在线 / 充电。 */
+  private alertAlarmNests: Set<string> = new Set<string>();
+  /** 01 开发板的 24 小时环境历史，30 分钟一个采样桶，最多 49 条。 */
+  private linkedHistoryPoints: HistoryPoint[] = [];
+  private lastHistoryPersist: number = 0;
   private session: Session | null = null;
   private sessionPersisted: boolean = false;
   private themeMode: ThemeMode = ThemeMode.Light;
+  /** 系统开始安全运行的基准时间。 */
+  private safeStartAt: number = 0;
+  private thresholds: AlertThresholds = new AlertThresholds();
   private themeManuallySet: boolean = false;
   private notificationsEnabled: boolean = true;
   private failedAttempts: number = 0;
@@ -100,14 +141,21 @@ export class AppRepository {
 
     this.loadAccounts();
     this.loadNests();
+    this.loadAlertThresholds();
+    this.loadLinkedHistory();
     this.repairNestCoordinates();
+    this.loadFavorites();
     this.loadAlerts();
+    this.removeLegacyLinkedAlert();
+    this.reconcileBatteryAlerts();
+    this.syncAllNestStatuses();
     this.linkConfig = this.readLinkConfig();
     this.logs = this.readLogs();
     this.session = this.restoreSession();
     if (this.logs.length === 0) {
       this.appendLog(LogKind.SystemStarted, '', '', '', 'system');
     }
+    this.safeStartAt = this.resolveSafeStartTime();
     Logger.info('Repository initialized.');
   }
 
@@ -115,6 +163,101 @@ export class AppRepository {
 
   getThemeMode(): ThemeMode {
     return this.themeMode;
+  }
+
+  /**
+   * 系统开始安全运行的基准时间。
+   *
+   * @returns 毫秒时间戳
+   */
+  getSafeStartTime(): number {
+    return this.safeStartAt > 0 ? this.safeStartAt : Date.now();
+  }
+
+  /**
+   * 读取或初始化安全运行基准时间：优先取持久化值，其次取最早的启动日志。
+   *
+   * @returns 毫秒时间戳
+   */
+  private resolveSafeStartTime(): number {
+    const stored: number = this.store.getNumber(AppConstants.KEY_SAFE_START, 0);
+    if (stored > 0) {
+      return stored;
+    }
+    let earliest: number = Date.now();
+    for (const log of this.logs) {
+      if (log.kind === LogKind.SystemStarted && log.time > 0) {
+        earliest = Math.min(earliest, log.time);
+      }
+    }
+    this.store.putNumber(AppConstants.KEY_SAFE_START, earliest);
+    return earliest;
+  }
+
+  /**
+   * 当前告警阈值。
+   *
+   * @returns 阈值副本
+   */
+  getAlertThresholds(): AlertThresholds {
+    return this.thresholds.clone();
+  }
+
+  /**
+   * 保存告警阈值，并同步到所有机巢后重新校核告警。
+   *
+   * @param thresholds 新阈值
+   */
+  updateAlertThresholds(thresholds: AlertThresholds): void {
+    this.thresholds = thresholds.clone();
+    AppRepository.batteryLowThreshold = this.thresholds.batteryLow;
+    this.persistAlertThresholds();
+    for (const nest of this.nests) {
+      nest.tempHigh = this.thresholds.tempHigh;
+      nest.smokeLimit = this.thresholds.smokeLimit;
+      nest.tiltLimit = this.thresholds.tiltLimit;
+    }
+    this.persistNests();
+    let alertsChanged: boolean = false;
+    for (const nest of this.nests) {
+      if (this.reconcileNestAlerts(nest)) {
+        alertsChanged = true;
+      }
+    }
+    this.reconcileBatteryAlerts();
+    if (alertsChanged) {
+      this.persistAlerts();
+    }
+  }
+
+  private loadAlertThresholds(): void {
+    const raw: string = this.store.getString(AppConstants.KEY_ALERT_THRESHOLDS, '');
+    const thresholds: AlertThresholds = new AlertThresholds();
+    if (raw.length > 0) {
+      try {
+        const dto: AlertThresholds = JSON.parse(raw) as AlertThresholds;
+        if (dto.tempHigh !== undefined) {
+          thresholds.tempHigh = dto.tempHigh;
+        }
+        if (dto.smokeLimit !== undefined) {
+          thresholds.smokeLimit = dto.smokeLimit;
+        }
+        if (dto.tiltLimit !== undefined) {
+          thresholds.tiltLimit = dto.tiltLimit;
+        }
+        if (dto.batteryLow !== undefined) {
+          thresholds.batteryLow = dto.batteryLow;
+        }
+      } catch (error) {
+        Logger.error('Failed to parse alert thresholds', error);
+      }
+    }
+    this.thresholds = thresholds;
+    AppRepository.batteryLowThreshold = thresholds.batteryLow;
+  }
+
+  private persistAlertThresholds(): void {
+    this.store.putString(AppConstants.KEY_ALERT_THRESHOLDS, JSON.stringify(this.thresholds));
   }
 
   /**
@@ -228,7 +371,7 @@ export class AppRepository {
     if (!this.isSignedIn()) {
       return false;
     }
-    return permissionsOf(this.session === null ? UserRole.User : this.session.role).includes(permission);
+    return permissionsOf(this.session === null ? UserRole.Visitor : this.session.role).includes(permission);
   }
 
   /**
@@ -291,7 +434,7 @@ export class AppRepository {
     account.username = username.trim();
     account.password = password;
     account.displayName = username.trim();
-    account.role = UserRole.User;
+    account.role = UserRole.Visitor;
     account.createdAt = Date.now();
     this.accounts.push(account);
     this.persistAccounts();
@@ -308,6 +451,9 @@ export class AppRepository {
    * @returns 修改结果
    */
   updateAccount(accountId: string, username: string, password: string): AuthResult {
+    if (!this.hasPermission(Permission.ManageUsers)) {
+      return AuthResult.failure(AuthError.Forbidden);
+    }
     const account: Account | null = this.findAccountInternal(accountId);
     if (account === null) {
       return AuthResult.failure(AuthError.UserNotFound);
@@ -335,6 +481,77 @@ export class AppRepository {
     }
     this.appendLog(LogKind.AccountUpdated, account.username, changes);
     this.syncSession(account, nameChanged || passwordChanged);
+    return AuthResult.success();
+  }
+
+  /**
+   * 修改当前登录账号的昵称与头像。
+   *
+   * @param displayName 昵称
+   * @param avatarUri 头像 URI
+   * @returns 是否成功
+   */
+  updateProfile(displayName: string, avatarUri: string): boolean {
+    if (this.session === null) {
+      return false;
+    }
+    const account: Account | null = this.findAccountInternal(this.session.accountId);
+    if (account === null) {
+      return false;
+    }
+    account.displayName = displayName.trim();
+    account.avatarUri = avatarUri;
+    this.persistAccounts();
+    this.syncSession(account, true);
+    this.appendLog(LogKind.AccountUpdated, account.username, 'profile');
+    return true;
+  }
+
+  /**
+   * 修改当前登录账号的密码。
+   *
+   * @param oldPassword 原密码
+   * @param newPassword 新密码
+   * @returns 修改结果
+   */
+  changePassword(oldPassword: string, newPassword: string): AuthResult {
+    if (this.session === null) {
+      return AuthResult.failure(AuthError.UserNotFound);
+    }
+    const account: Account | null = this.findAccountInternal(this.session.accountId);
+    if (account === null) {
+      return AuthResult.failure(AuthError.UserNotFound);
+    }
+    if (account.password !== oldPassword) {
+      return AuthResult.failure(AuthError.WrongPassword);
+    }
+    account.password = newPassword;
+    this.persistAccounts();
+    this.appendLog(LogKind.AccountUpdated, account.username, 'password');
+    return AuthResult.success();
+  }
+
+  /**
+   * 管理员修改其他账号的角色。
+   *
+   * @param accountId 目标账号 ID
+   * @param role 新角色
+   * @returns 修改结果
+   */
+  updateAccountRole(accountId: string, role: UserRole): AuthResult {
+    if (!this.hasPermission(Permission.ManageUsers)) {
+      return AuthResult.failure(AuthError.Forbidden);
+    }
+    if (this.session !== null && this.session.accountId === accountId) {
+      return AuthResult.failure(AuthError.Forbidden);
+    }
+    const account: Account | null = this.findAccountInternal(accountId);
+    if (account === null) {
+      return AuthResult.failure(AuthError.UserNotFound);
+    }
+    account.role = role;
+    this.persistAccounts();
+    this.appendLog(LogKind.AccountUpdated, account.username, role);
     return AuthResult.success();
   }
 
@@ -388,6 +605,93 @@ export class AppRepository {
       result.push(nest.clone());
     }
     return result;
+  }
+
+  /**
+   * 地图页常用机巢 ID。
+   *
+   * @returns 常用机巢 ID 列表
+   */
+  listFavoriteNestIds(): string[] {
+    return this.favoriteNestIds.slice();
+  }
+
+  /**
+   * 判断机巢是否已加入常用。
+   *
+   * @param nestId 机巢 ID
+   * @returns 是否常用
+   */
+  isFavoriteNest(nestId: string): boolean {
+    return this.favoriteNestIds.includes(nestId);
+  }
+
+  /**
+   * 加入 / 移出常用机巢并持久化。
+   *
+   * @param nestId 机巢 ID
+   */
+  toggleFavoriteNest(nestId: string): void {
+    const index: number = this.favoriteNestIds.indexOf(nestId);
+    if (index >= 0) {
+      this.favoriteNestIds.splice(index, 1);
+    } else {
+      if (this.findNestInternal(nestId) === null) {
+        return;
+      }
+      this.favoriteNestIds.push(nestId);
+    }
+    this.persistFavorites();
+  }
+
+  /**
+   * 覆盖保存常用机巢（过滤已删除机巢并去重）。
+   *
+   * @param nestIds 机巢 ID 列表
+   */
+  setFavoriteNests(nestIds: string[]): void {
+    const valid: string[] = [];
+    for (const id of nestIds) {
+      if (this.findNestInternal(id) !== null && !valid.includes(id)) {
+        valid.push(id);
+      }
+    }
+    this.favoriteNestIds = valid;
+    this.persistFavorites();
+  }
+
+  /**
+   * 读取常用机巢，过滤已删除的机巢。
+   */
+  private loadFavorites(): void {
+    const raw: string = this.store.getString(AppConstants.KEY_FAVORITES, '');
+    const ids: string[] = [];
+    if (raw.length > 0) {
+      try {
+        const parsed: string[] = JSON.parse(raw) as string[];
+        for (const id of parsed) {
+          if (typeof id === 'string') {
+            ids.push(id);
+          }
+        }
+      } catch (error) {
+        Logger.error('Failed to parse favorite nests', error);
+      }
+    }
+    const valid: string[] = [];
+    for (const id of ids) {
+      if (this.findNestInternal(id) !== null && !valid.includes(id)) {
+        valid.push(id);
+      }
+    }
+    this.favoriteNestIds = valid;
+    if (valid.length !== ids.length) {
+      this.persistFavorites();
+    }
+  }
+
+  private persistFavorites(): void {
+    this.store.putString(AppConstants.KEY_FAVORITES, JSON.stringify(this.favoriteNestIds));
   }
 
   /**
@@ -568,11 +872,383 @@ export class AppRepository {
     if (removed > 0) {
       this.nests = remain;
       this.persistNests();
+      const favoriteCount: number = this.favoriteNestIds.length;
+      this.favoriteNestIds = this.favoriteNestIds.filter((id: string) => !nestIds.includes(id));
+      if (this.favoriteNestIds.length !== favoriteCount) {
+        this.persistFavorites();
+      }
       this.alerts = this.alerts.filter((alert: AlertRecord) => !nestIds.includes(alert.nestId));
       this.persistAlerts();
       this.appendLog(LogKind.NestDeleted, removed.toString());
     }
     return removed;
+  }
+
+  /**
+   * 修改本地演示机巢的读数。
+   *
+   * 01 与开发板相连，数据由 MQTT 上报，不允许在本地修改。
+   * 保存后按新读数对账该机巢的温度 / 烟雾 / 倾角告警，保证告警中心与机巢数据一致。
+   *
+   * @param nestId 机巢 ID
+   * @param temperature 温度
+   * @param humidity 湿度
+   * @param illuminance 光照
+   * @param smoke 烟雾浓度
+   * @param battery 电量
+   * @returns 是否修改成功
+   */
+  updateLocalNestReadings(nestId: string, temperature: number, humidity: number, illuminance: number,
+    smoke: number, battery: number): boolean {
+    if (nestId === LINKED_NEST_ID) {
+      return false;
+    }
+    const nest: Nest | null = this.findNestInternal(nestId);
+    if (nest === null) {
+      return false;
+    }
+    nest.temperature = temperature;
+    nest.humidity = humidity;
+    nest.illuminance = illuminance;
+    nest.smoke = smoke;
+    nest.battery = battery;
+    return this.commitLocalNestEdit(nest);
+  }
+
+  /**
+   * 修改本地演示机巢的全部可编辑数据。
+   *
+   * 除环境读数外还包括安防开关量、倾角、充电状态、运行模式、舱盖与在线状态；
+   * 保存后统一对账告警与机巢状态。
+   *
+   * @param edit 编辑数据
+   * @returns 是否修改成功
+   */
+  updateLocalNestData(edit: LocalNestEdit): boolean {
+    if (edit.nestId === LINKED_NEST_ID) {
+      return false;
+    }
+    const nest: Nest | null = this.findNestInternal(edit.nestId);
+    if (nest === null) {
+      return false;
+    }
+    nest.temperature = edit.temperature;
+    nest.humidity = edit.humidity;
+    nest.illuminance = edit.illuminance;
+    nest.smoke = edit.smoke;
+    nest.battery = edit.battery;
+    if (edit.tilt !== null) {
+      // 只写 X 轴：传感器页会把它显示为单轴「倾角」
+      nest.tiltX = edit.tilt;
+      nest.tiltY = null;
+      nest.tiltZ = null;
+    }
+    nest.waterLeak = edit.waterLeak;
+    nest.doorMagnet = edit.doorMagnet;
+    nest.pir = edit.pir;
+    this.applyLocalEditStatus(nest, edit);
+    return this.commitLocalNestEdit(nest);
+  }
+
+  /**
+   * 应用编辑数据里的运行状态。
+   *
+   * 离线时只保存快照；在线时由充电状态推导在线 / 充电中，
+   * 已有未处理告警的机巢保持告警状态，等告警对账后再决定是否恢复。
+   *
+   * @param nest 机巢
+   * @param edit 编辑数据
+   */
+  private applyLocalEditStatus(nest: Nest, edit: LocalNestEdit): void {
+    nest.charging = edit.charging;
+    nest.mode = edit.mode;
+    nest.lid = edit.lid;
+    if (!edit.online) {
+      nest.status = NestStatus.Offline;
+      return;
+    }
+    if (nest.status === NestStatus.Alarm) {
+      return;
+    }
+    nest.status = edit.charging === ChargingState.Charging ? NestStatus.Charging : NestStatus.Online;
+  }
+
+  /**
+   * 保存本地机巢编辑结果：持久化读数、对账告警、同步状态。
+   *
+   * @param nest 机巢
+   * @returns 是否保存成功
+   */
+  private commitLocalNestEdit(nest: Nest): boolean {
+    nest.updatedAt = Date.now();
+    this.persistNests();
+    if (this.reconcileNestAlerts(nest)) {
+      this.persistAlerts();
+    }
+    // 演示数据里存在「状态为告警但没有告警记录」的机巢（如 08）；
+    // 手动改值后若已无未处理告警，把它纳入状态恢复流程，避免首页统计与设备列表一直停在告警。
+    if (nest.status === NestStatus.Alarm && !this.hasPendingAlert(nest.id)) {
+      this.alertAlarmNests.add(nest.id);
+    }
+    // 告警可能被自动处理，机巢状态需要在告警对账之后再同步一次
+    if (this.syncNestStatus(nest)) {
+      this.persistNests();
+    }
+    return true;
+  }
+
+  /**
+   * 按最新读数同步机巢的阈值告警。
+   *
+   * 手动修改读数后，告警中心不能继续显示旧的触发值：
+   * 仍在超限的未处理告警刷新为当前读数与阈值，恢复到阈值内的自动标记处理完成；
+   * 新超限且还没有未处理告警时补一条。离线机巢的数据不参与新增告警判定。
+   *
+   * @param nest 机巢
+   * @returns 告警记录是否有变化
+   */
+  /**
+   * 启动时核对低电量告警：低于阈值补建，电量恢复后自动处理。
+   */
+  private reconcileBatteryAlerts(): void {
+    let changed: boolean = false;
+    // 历史版本没有低电量类型，电量告警可能被还原成温度告警，这里按阈值 / 单位纠正
+    for (const alert of this.alerts) {
+      if (alert.type !== AlertType.Battery && alert.unit === '%' &&
+        alert.threshold === AppRepository.batteryLowThreshold) {
+        alert.type = AlertType.Battery;
+        changed = true;
+      }
+    }
+    // 同一机巢只保留最新一条低电量告警，清理历史重复记录
+    const seenNests: Set<string> = new Set<string>();
+    const kept: AlertRecord[] = [];
+    for (const alert of this.alerts) {
+      if (alert.type === AlertType.Battery) {
+        if (seenNests.has(alert.nestId)) {
+          changed = true;
+          continue;
+        }
+        seenNests.add(alert.nestId);
+      }
+      kept.push(alert);
+    }
+    this.alerts = kept;
+
+    for (const nest of this.nests) {
+      let latest: AlertRecord | null = null;
+      for (const alert of this.alerts) {
+        if (alert.nestId === nest.id && alert.type === AlertType.Battery) {
+          latest = alert;
+          break;
+        }
+      }
+      const pending: AlertRecord | null = latest !== null && latest.state === AlertState.Pending ? latest : null;
+      const check: ReadingCheck | null = AppRepository.readingCheckOf(nest, AlertType.Battery);
+      if (check !== null && check.exceeded) {
+        if (latest === null) {
+          this.appendReadingAlert(nest, AlertType.Battery, check);
+          changed = true;
+        } else if (pending !== null &&
+          (pending.value !== check.value || pending.threshold !== check.threshold)) {
+          pending.value = check.value;
+          pending.threshold = check.threshold;
+          changed = true;
+        }
+      } else if (pending !== null) {
+        pending.state = AlertState.Done;
+        pending.read = true;
+        pending.handledBy = '系统';
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.persistAlerts();
+    }
+  }
+
+  private reconcileNestAlerts(nest: Nest): boolean {
+    let changed: boolean = false;
+    const pendingTypes: Set<AlertType> = new Set<AlertType>();
+    for (const alert of this.alerts) {
+      if (alert.nestId !== nest.id || alert.state !== AlertState.Pending) {
+        continue;
+      }
+      const check: ReadingCheck | null = AppRepository.readingCheckOf(nest, alert.type);
+      if (check === null) {
+        continue;
+      }
+      pendingTypes.add(alert.type);
+      if (!check.exceeded) {
+        alert.state = AlertState.Done;
+        alert.read = true;
+        alert.handledBy = '系统';
+        changed = true;
+      } else if (alert.value !== check.value || alert.threshold !== check.threshold ||
+        alert.unit !== check.unit || alert.binary !== check.binary) {
+        alert.value = check.value;
+        alert.threshold = check.threshold;
+        alert.unit = check.unit;
+        alert.binary = check.binary;
+        changed = true;
+      }
+    }
+    // 离线机巢不接收实时数据，手动改值只刷新既有告警，不新增
+    if (nest.status === NestStatus.Offline) {
+      return changed;
+    }
+    const types: AlertType[] = [AlertType.Temperature, AlertType.Smoke, AlertType.Tilt, AlertType.Water,
+      AlertType.Intrusion, AlertType.Battery];
+    for (const type of types) {
+      if (pendingTypes.has(type)) {
+        continue;
+      }
+      const check: ReadingCheck | null = AppRepository.readingCheckOf(nest, type);
+      if (check === null || !check.exceeded) {
+        continue;
+      }
+      this.appendReadingAlert(nest, type, check);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /**
+   * 按机巢当前读数判定某类阈值告警。
+   *
+   * @param nest 机巢
+   * @param type 告警类型
+   * @returns 判定结果；该类型没有读数时返回 null
+   */
+  private static readingCheckOf(nest: Nest, type: AlertType): ReadingCheck | null {
+    const check: ReadingCheck = new ReadingCheck();
+    if (type === AlertType.Temperature) {
+      if (nest.temperature === null) {
+        return null;
+      }
+      check.value = nest.temperature;
+      check.threshold = nest.tempHigh;
+      check.unit = '℃';
+      check.level = AlertLevel.Warning;
+      check.exceeded = nest.temperature > nest.tempHigh;
+      return check;
+    }
+    if (type === AlertType.Smoke) {
+      if (nest.smoke === null) {
+        return null;
+      }
+      check.value = nest.smoke;
+      check.threshold = nest.smokeLimit;
+      check.unit = '';
+      check.level = AlertLevel.Critical;
+      check.exceeded = nest.smoke > nest.smokeLimit;
+      return check;
+    }
+    if (type === AlertType.Tilt) {
+      const tilt: number | null = AppRepository.tiltOf(nest);
+      if (tilt === null) {
+        return null;
+      }
+      check.value = tilt;
+      check.threshold = nest.tiltLimit;
+      check.unit = '°';
+      check.level = AlertLevel.Warning;
+      check.exceeded = tilt > nest.tiltLimit;
+      return check;
+    }
+    if (type === AlertType.Water) {
+      if (nest.waterLeak === null) {
+        return null;
+      }
+      check.binary = true;
+      check.value = nest.waterLeak ? 1 : 0;
+      check.threshold = 1;
+      check.unit = '';
+      check.level = AlertLevel.Critical;
+      check.exceeded = nest.waterLeak && nest.waterEnabled;
+      return check;
+    }
+    if (type === AlertType.Intrusion) {
+      if (nest.pir === null) {
+        return null;
+      }
+      check.binary = true;
+      check.value = nest.pir ? 1 : 0;
+      check.threshold = 1;
+      check.unit = '';
+      check.level = AlertLevel.Critical;
+      check.exceeded = nest.pir;
+      return check;
+    }
+    if (type === AlertType.Battery) {
+      // 0 通常表示设备尚未上报电量，不能当作低电量告警
+      if (nest.battery === null || nest.battery <= 0) {
+        return null;
+      }
+      check.value = nest.battery;
+      check.threshold = AppRepository.batteryLowThreshold;
+      check.unit = '%';
+      check.level = AlertLevel.Warning;
+      check.exceeded = nest.battery <= AppRepository.batteryLowThreshold;
+      return check;
+    }
+    return null;
+  }
+
+  /**
+   * 取机巢三轴倾角绝对值中的最大值。
+   *
+   * @param nest 机巢
+   * @returns 最大倾角；三轴都没有读数时返回 null
+   */
+  private static tiltOf(nest: Nest): number | null {
+    let maximum: number = 0;
+    let hasReading: boolean = false;
+    if (nest.tiltX !== null) {
+      maximum = Math.abs(nest.tiltX);
+      hasReading = true;
+    }
+    if (nest.tiltY !== null) {
+      const y: number = Math.abs(nest.tiltY);
+      if (!hasReading || y > maximum) {
+        maximum = y;
+      }
+      hasReading = true;
+    }
+    if (nest.tiltZ !== null) {
+      const z: number = Math.abs(nest.tiltZ);
+      if (!hasReading || z > maximum) {
+        maximum = z;
+      }
+      hasReading = true;
+    }
+    return hasReading ? maximum : null;
+  }
+
+  /**
+   * 新增一条由本地读数触发的告警。
+   *
+   * @param nest 机巢
+   * @param type 告警类型
+   * @param check 判定结果
+   */
+  private appendReadingAlert(nest: Nest, type: AlertType, check: ReadingCheck): void {
+    const alert: AlertRecord = new AlertRecord();
+    alert.id = this.createId('a');
+    alert.nestId = nest.id;
+    alert.type = type;
+    alert.level = check.level;
+    alert.value = check.value;
+    alert.threshold = check.threshold;
+    alert.unit = check.unit;
+    alert.binary = check.binary;
+    alert.time = Date.now();
+    alert.state = AlertState.Pending;
+    alert.read = false;
+    this.alerts.unshift(alert);
+    if (this.alerts.length > AppConstants.MAX_ALERT_COUNT) {
+      this.alerts = this.alerts.slice(0, AppConstants.MAX_ALERT_COUNT);
+    }
   }
 
   /**
@@ -587,6 +1263,8 @@ export class AppRepository {
     if (nest === null) {
       return false;
     }
+    const linked: boolean = nest.id === LINKED_NEST_ID;
+    const originalStatus: NestStatus = nest.status;
     if (command === NestCommand.OpenLid) {
       nest.lid = LidState.Open;
     } else if (command === NestCommand.CloseLid) {
@@ -604,13 +1282,19 @@ export class AppRepository {
       nest.charging = ChargingState.Idle;
       nest.status = NestStatus.Online;
     } else if (command === NestCommand.Land) {
-      nest.lid = LidState.Closed;
+      // 降落只落到升起的台面上，舱盖保持开启，收舱合盖需单独下发关舱
+      nest.lid = LidState.Open;
       nest.charging = ChargingState.Idle;
       nest.status = NestStatus.Online;
     } else {
       nest.status = NestStatus.Offline;
       nest.charging = ChargingState.Idle;
     }
+    if (linked) {
+      // 01 的在线状态只由 MQTT 链路决定，本地指令不伪造在线
+      nest.status = originalStatus;
+    }
+    this.syncNestStatus(nest);
     nest.mode = WorkMode.Manual;
     nest.updatedAt = Date.now();
     this.persistNests();
@@ -676,12 +1360,15 @@ export class AppRepository {
    * @returns 被更新的机巢 ID；没有可更新对象时返回空串
    */
   applyTelemetry(snapshot: TelemetrySnapshot): string {
-    // 优先按报文实际主题里的设备 ID 找人，找不到就自动建档；没有设备 ID 再回退到配置对应的机巢
-    const nest: Nest | null = snapshot.deviceId.length > 0
-      ? this.ensureNestEntity(snapshot.deviceId)
-      : this.resolveLinkedNest();
+    // 开发板固定对应 01 机巢；不按报文设备 ID 另建新机巢，避免出现第二台“开发板机巢”
+    const nest: Nest | null = this.findNestInternal(LINKED_NEST_ID);
     if (nest === null) {
       return '';
+    }
+    // 同步开发板编码：优先用报文里的 code / device_code，缺失时退回主题设备 ID
+    const boardCode: string = (snapshot.deviceCode.length > 0 ? snapshot.deviceCode : snapshot.deviceId).trim();
+    if (boardCode.length > 0 && nest.deviceId !== boardCode) {
+      nest.deviceId = boardCode;
     }
     if (!Number.isNaN(snapshot.temperature)) {
       nest.temperature = snapshot.temperature;
@@ -723,7 +1410,11 @@ export class AppRepository {
       nest.mode = snapshot.mode === 'manual' ? WorkMode.Manual : WorkMode.Auto;
     }
     nest.status = nest.charging === ChargingState.Charging ? NestStatus.Charging : NestStatus.Online;
+    if (this.hasPendingAlert(nest.id)) {
+      nest.status = NestStatus.Alarm;
+    }
     nest.updatedAt = snapshot.timestamp > 0 ? snapshot.timestamp : Date.now();
+    this.recordLinkedHistory(nest);
 
     const now: number = Date.now();
     if (now - this.lastTelemetryPersist > 10000) {
@@ -740,9 +1431,15 @@ export class AppRepository {
    * @returns 新增的告警；被合并或设备不存在时返回 null
    */
   ingestDeviceEvent(event: DeviceEvent): AlertRecord | null {
-    const nest: Nest | null = event.deviceId.length > 0
-      ? this.ensureNestEntity(event.deviceId)
-      : this.resolveLinkedNest();
+    // 开发板事件按接入配置的 deviceId 归到 01，避免另建一台“开发板机巢”
+    let nest: Nest | null = null;
+    if (event.deviceId.length > 0 && event.deviceId === this.linkConfig.deviceId) {
+      nest = this.findNestInternal(LINKED_NEST_ID);
+    } else if (event.deviceId.length > 0) {
+      nest = this.ensureNestEntity(event.deviceId);
+    } else {
+      nest = this.resolveLinkedNest();
+    }
     if (nest === null) {
       return null;
     }
@@ -771,6 +1468,9 @@ export class AppRepository {
       this.alerts = this.alerts.slice(0, AppConstants.MAX_ALERT_COUNT);
     }
     this.persistAlerts();
+    if (this.syncNestStatus(nest)) {
+      this.persistNests();
+    }
     return alert;
   }
 
@@ -808,6 +1508,9 @@ export class AppRepository {
     if (type === 'intrusion' || type === 'pir' || type === 'human') {
       return AlertType.Intrusion;
     }
+    if (type === 'battery' || type === 'low_battery' || type === 'lowpower') {
+      return AlertType.Battery;
+    }
     return AlertType.LidTimeout;
   }
 
@@ -836,6 +1539,9 @@ export class AppRepository {
     if (type === AlertType.Tilt) {
       return '°';
     }
+    if (type === AlertType.Battery) {
+      return '%';
+    }
     return '';
   }
 
@@ -863,6 +1569,67 @@ export class AppRepository {
       result.push(alert.clone());
     }
     return result;
+  }
+
+  /**
+   * 是否存在未处理告警。
+   *
+   * @param nestId 机巢 ID
+   * @returns 存在待处理告警时为 true
+   */
+  private hasPendingAlert(nestId: string): boolean {
+    for (const alert of this.alerts) {
+      if (alert.nestId === nestId && alert.state === AlertState.Pending) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 按未处理告警同步单台机巢状态。
+   *
+   * 有待处理告警的在线 / 充电机巢统一显示为告警；告警全部处理完后，
+   * 仅恢复因告警被置为告警状态的机巢，避免误改设备自身上报的告警。
+   *
+   * @param nest 机巢
+   * @returns 状态是否变化
+   */
+  private syncNestStatus(nest: Nest): boolean {
+    // 01 是 MQTT 开发板设备，在线状态只由链路连接决定，不被演示告警改写
+    if (nest.id === LINKED_NEST_ID) {
+      return false;
+    }
+    if (nest.status === NestStatus.Offline) {
+      return false;
+    }
+    const before: NestStatus = nest.status;
+    if (this.hasPendingAlert(nest.id)) {
+      nest.status = NestStatus.Alarm;
+      this.alertAlarmNests.add(nest.id);
+    } else if (this.alertAlarmNests.has(nest.id)) {
+      this.alertAlarmNests.delete(nest.id);
+      nest.status = nest.charging === ChargingState.Charging ? NestStatus.Charging : NestStatus.Online;
+    }
+    return nest.status !== before;
+  }
+
+  /**
+   * 全量同步机巢状态，状态变化时回写持久化数据。
+   *
+   * @returns 是否有状态变化
+   */
+  private syncAllNestStatuses(): boolean {
+    let changed: boolean = false;
+    for (const nest of this.nests) {
+      if (this.syncNestStatus(nest)) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.persistNests();
+    }
+    return changed;
   }
 
   /**
@@ -895,7 +1662,9 @@ export class AppRepository {
     }
     alert.state = AlertState.Done;
     alert.read = true;
+    alert.handledBy = this.handlerName();
     this.persistAlerts();
+    this.syncAllNestStatuses();
     this.appendLog(LogKind.AlertHandled, this.nestNameOf(alert.nestId), alert.type);
     return true;
   }
@@ -939,6 +1708,7 @@ export class AppRepository {
     if (removed > 0) {
       this.alerts = remain;
       this.persistAlerts();
+      this.syncAllNestStatuses();
       this.appendLog(LogKind.AlertsDeleted, removed.toString());
     }
     return removed;
@@ -959,6 +1729,18 @@ export class AppRepository {
     return result;
   }
 
+  /**
+   * 记录一条 MQTT 连接或收发日志。
+   *
+   * @param kind 日志类型
+   * @param first 主题或地址
+   * @param second 摘要
+   * @param third 原始报文
+   */
+  recordMqttLog(kind: LogKind, first: string, second: string, third: string = ''): void {
+    this.appendLog(kind, first, second, third, 'MQTT');
+  }
+
   /** 清空日志。 */
   clearLogs(): void {
     this.logs = [];
@@ -970,6 +1752,18 @@ export class AppRepository {
 
   private actor(): string {
     return this.session === null ? 'system' : this.session.username;
+  }
+
+  /**
+   * 告警处理人展示名：优先显示昵称，没有昵称时用账号名。
+   *
+   * @returns 处理人
+   */
+  private handlerName(): string {
+    if (this.session === null) {
+      return '系统';
+    }
+    return this.session.displayName.length > 0 ? this.session.displayName : this.session.username;
   }
 
   private findAccountInternal(accountId: string): Account | null {
@@ -1019,6 +1813,7 @@ export class AppRepository {
     session.accountId = account.id;
     session.username = account.username;
     session.displayName = account.displayName;
+    session.avatarUri = account.avatarUri;
     session.role = account.role;
     session.issuedAt = Date.now();
     session.expiresAt = Date.now() + AppConstants.SESSION_DURATION_MS;
@@ -1031,6 +1826,7 @@ export class AppRepository {
     }
     this.session.username = account.username;
     this.session.displayName = account.displayName;
+    this.session.avatarUri = account.avatarUri;
     if (this.sessionPersisted) {
       this.persistSession();
     }
@@ -1087,7 +1883,6 @@ export class AppRepository {
       if (hit === null) {
         loaded.push(builtin);
       } else {
-        hit.role = builtin.role;
         if (hit.password.length === 0) {
           hit.password = builtin.password;
         }
@@ -1130,7 +1925,53 @@ export class AppRepository {
       return;
     }
     this.nests = loaded;
+    this.migrateTourismNests();
     this.migrateDemoBattery();
+    this.migrateDemoSmoke();
+  }
+
+  /**
+   * 兼容旧版本数据：把新增的西安旅游景点机巢补进已有设备列表。
+   *
+   * 只补充缺失的景点机巢，不覆盖用户已修改的设备数据。
+   */
+  private migrateTourismNests(): void {
+    const existingIds: Set<string> = new Set<string>();
+    for (const nest of this.nests) {
+      existingIds.add(nest.id);
+    }
+    const defaults: Nest[] = createDefaultNests();
+    const missing: Nest[] = [];
+    for (const nest of defaults) {
+      if (TOURISM_NEST_IDS.includes(nest.id) && !existingIds.has(nest.id)) {
+        missing.push(nest);
+      }
+    }
+    if (missing.length === 0) {
+      return;
+    }
+    this.nests = this.nests.concat(missing);
+    this.persistNests();
+  }
+
+  /**
+   * 兼容旧版本数据：早期演示机巢没有烟雾字段，按演示值补齐并回写。
+   */
+  private migrateDemoSmoke(): void {
+    let changed: boolean = false;
+    for (const nest of this.nests) {
+      if (nest.smoke !== null) {
+        continue;
+      }
+      const demoSmoke: number | undefined = DEMO_NEST_SMOKE.get(nest.id);
+      if (demoSmoke !== undefined) {
+        nest.smoke = demoSmoke;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.persistNests();
+    }
   }
 
   /**
@@ -1151,6 +1992,153 @@ export class AppRepository {
     if (changed) {
       this.persistNests();
     }
+  }
+
+  /**
+   * 移除旧版本给 01 预置的演示水浸告警，避免开发板未连接时把 01 显示成告警。
+   */
+  private removeLegacyLinkedAlert(): void {
+    const before: number = this.alerts.length;
+    this.alerts = this.alerts.filter((alert: AlertRecord) =>
+      !(alert.nestId === LINKED_NEST_ID && alert.id === 'a3'));
+    if (this.alerts.length !== before) {
+      this.persistAlerts();
+    }
+  }
+
+  /**
+   * 设置 MQTT 开发板机巢的在线状态。
+   *
+   * 连接后在线（充电中则显示充电中），断开后离线；离线期间不接收遥测数据。
+   *
+   * @param connected 链路是否已连接
+   */
+  setLinkedNestConnected(connected: boolean): void {
+    const nest: Nest | null = this.findNestInternal(LINKED_NEST_ID);
+    if (nest === null) {
+      return;
+    }
+    if (connected) {
+      if (this.hasPendingAlert(nest.id)) {
+        nest.status = NestStatus.Alarm;
+      } else {
+        nest.status = nest.charging === ChargingState.Charging ? NestStatus.Charging : NestStatus.Online;
+      }
+    } else {
+      nest.status = NestStatus.Offline;
+    }
+    this.persistNests();
+  }
+
+  /**
+   * 01 是否有开发板上报记录。
+   *
+   * @returns 有历史 / 已收到过遥测时为 true
+   */
+  hasLinkedReadings(): boolean {
+    return this.linkedHistoryPoints.length > 0;
+  }
+
+  /**
+   * 01 最新一条开发板读数；没有上报时返回 null。
+   *
+   * @returns 最新采样点
+   */
+  latestLinkedReading(): HistoryPoint | null {
+    if (this.linkedHistoryPoints.length === 0) {
+      return null;
+    }
+    return this.linkedHistoryPoints[this.linkedHistoryPoints.length - 1].clone();
+  }
+
+  /**
+   * 01 开发板最近 24 小时的环境历史（30 分钟一个采样桶）。
+   *
+   * @returns 按时间升序排列的历史点
+   */
+  linkedHistory(): HistoryPoint[] {
+    const result: HistoryPoint[] = [];
+    for (const point of this.linkedHistoryPoints) {
+      result.push(point.clone());
+    }
+    return result;
+  }
+
+  /**
+   * 记录一次 01 的开发板上报；同一 30 分钟桶内保留最新值。
+   *
+   * @param nest 01 机巢
+   */
+  private recordLinkedHistory(nest: Nest): void {
+    const now: number = Date.now();
+    const bucket: number = Math.floor(now / AppConstants.HISTORY_BUCKET_MS) * AppConstants.HISTORY_BUCKET_MS;
+    const point: HistoryPoint = new HistoryPoint();
+    point.time = bucket;
+    point.temperature = nest.temperature ?? 0;
+    point.humidity = nest.humidity ?? 0;
+    point.illuminance = nest.illuminance ?? 0;
+    point.smoke = nest.smoke ?? 0;
+    point.battery = nest.battery ?? 0;
+
+    let newBucket: boolean = false;
+    const lastIndex: number = this.linkedHistoryPoints.length - 1;
+    if (lastIndex >= 0 && this.linkedHistoryPoints[lastIndex].time === bucket) {
+      this.linkedHistoryPoints[lastIndex] = point;
+    } else {
+      this.linkedHistoryPoints.push(point);
+      newBucket = true;
+    }
+
+    const cutoff: number = now - AppConstants.HISTORY_WINDOW_MS;
+    while (this.linkedHistoryPoints.length > 0 && this.linkedHistoryPoints[0].time < cutoff) {
+      this.linkedHistoryPoints.shift();
+    }
+    if (this.linkedHistoryPoints.length > AppConstants.HISTORY_MAX_POINTS) {
+      this.linkedHistoryPoints = this.linkedHistoryPoints.slice(
+        this.linkedHistoryPoints.length - AppConstants.HISTORY_MAX_POINTS);
+    }
+    if (newBucket || now - this.lastHistoryPersist >= 30000) {
+      this.lastHistoryPersist = now;
+      this.persistLinkedHistory();
+    }
+  }
+
+  private loadLinkedHistory(): void {
+    const raw: string = this.store.getString(AppConstants.KEY_HISTORY_LINKED, '');
+    if (raw.length === 0) {
+      return;
+    }
+    try {
+      const rows: number[][] = JSON.parse(raw) as number[][];
+      const cutoff: number = Date.now() - AppConstants.HISTORY_WINDOW_MS;
+      const points: HistoryPoint[] = [];
+      for (const row of rows) {
+        if (row.length < 6 || row[0] < cutoff) {
+          continue;
+        }
+        const point: HistoryPoint = new HistoryPoint();
+        point.time = row[0];
+        point.temperature = row[1];
+        point.humidity = row[2];
+        point.illuminance = row[3];
+        point.smoke = row[4];
+        point.battery = row[5];
+        points.push(point);
+      }
+      points.sort((first: HistoryPoint, second: HistoryPoint): number => first.time - second.time);
+      this.linkedHistoryPoints = points.length > AppConstants.HISTORY_MAX_POINTS
+        ? points.slice(points.length - AppConstants.HISTORY_MAX_POINTS) : points;
+    } catch (error) {
+      Logger.error('Failed to load linked history', error);
+    }
+  }
+
+  private persistLinkedHistory(): void {
+    const rows: number[][] = [];
+    for (const point of this.linkedHistoryPoints) {
+      rows.push([point.time, point.temperature, point.humidity, point.illuminance, point.smoke, point.battery]);
+    }
+    this.store.putString(AppConstants.KEY_HISTORY_LINKED, JSON.stringify(rows));
   }
 
   private loadAlerts(): void {
@@ -1214,6 +2202,7 @@ export class AppRepository {
     }
     session.username = account.username;
     session.displayName = account.displayName;
+    session.avatarUri = account.avatarUri;
     session.role = account.role;
     this.sessionPersisted = true;
     return session;

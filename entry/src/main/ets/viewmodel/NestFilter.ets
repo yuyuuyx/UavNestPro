@@ -5,7 +5,8 @@ export enum HomeFilter {
   All = 0,
   Online = 1,
   Alarm = 2,
-  Charging = 3
+  Charging = 3,
+  Offline = 4
 }
 
 /**
@@ -57,6 +58,9 @@ function matchesStatus(nest: Nest, filter: HomeFilter): boolean {
   }
   if (filter === HomeFilter.Alarm) {
     return nest.status === NestStatus.Alarm;
+  }
+  if (filter === HomeFilter.Offline) {
+    return nest.status === NestStatus.Offline;
   }
   return nest.status === NestStatus.Charging;
 }

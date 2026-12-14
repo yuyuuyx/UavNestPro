@@ -113,6 +113,37 @@ export class Nest {
   }
 }
 
+/**
+ * 本地演示机巢的手动编辑数据。
+ *
+ * 只用于「修改机巢数据」页：把一次保存的全部字段一起提交给仓库，
+ * 避免用一长串参数描述每个开关量。
+ */
+export class LocalNestEdit {
+  nestId: string = '';
+  temperature: number = 0;
+  humidity: number = 0;
+  illuminance: number = 0;
+  smoke: number = 0;
+  battery: number = 0;
+  /** 倾角（度），写入 tiltX；null 表示保持原值。 */
+  tilt: number | null = null;
+  /** 水浸：true 报警。 */
+  waterLeak: boolean = false;
+  /** 门磁：true 打开。 */
+  doorMagnet: boolean = false;
+  /** 人体红外：true 有人。 */
+  pir: boolean = false;
+  /** 充电状态。 */
+  charging: ChargingState = ChargingState.Idle;
+  /** 运行模式。 */
+  mode: WorkMode = WorkMode.Auto;
+  /** 舱盖状态。 */
+  lid: LidState = LidState.Closed;
+  /** 设备是否在线；离线时只保存快照，不参与新增告警判定。 */
+  online: boolean = true;
+}
+
 /** 机巢持久化结构。 */
 export interface NestDto {
   id?: string;

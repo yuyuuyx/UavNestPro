@@ -144,8 +144,8 @@ export class SceneRenderer {
       focal, centerX, centerY);
 
     this.visible = 0;
-    // 状态灯呼吸：只在灯珠材质上叠加档位，避免整机亮度跟着跳
-    const signalBoost: number = Math.round(state.pulse * 5);
+    // 状态灯呼吸：只在灯珠材质上叠加档位，避免整机亮度跟着跳；离线时灯完全熄灭
+    const signalBoost: number = state.offline ? 0 : Math.round(state.pulse * 5);
     for (const mesh of model.meshes) {
       const boost: number = mesh.role === SceneRole.Signal ? signalBoost : 0;
       for (const face of mesh.faces) {

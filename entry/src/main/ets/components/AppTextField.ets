@@ -77,6 +77,7 @@ export struct AppTextField {
           .width(Dimens.ICON_BUTTON)
           .height('100%')
           .justifyContent(FlexAlign.Center)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.86 })
           .onClick(() => {
             this.revealed = !this.revealed;
           })

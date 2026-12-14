@@ -1,6 +1,7 @@
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { emitter } from '@kit.BasicServicesKit';
 import { window } from '@kit.ArkUI';
+import { preferences } from '@kit.ArkData';
 import { MapsInitializer } from '@amap/amap_lbs_map3d';
 import { AMapPrivacyAgreeStatus, AMapPrivacyInfoStatus, AMapPrivacyShowStatus } from '@amap/amap_lbs_common';
 import { AmapConfig } from '../common/AmapConfig';
@@ -8,7 +9,7 @@ import { AppConstants } from '../common/AppConstants';
 import { Logger } from '../common/Logger';
 import { WindowChrome } from '../common/WindowChrome';
 import { AppRepository } from '../data/AppRepository';
-import { schemeOf, ThemeMode } from '../theme/AppTheme';
+import { schemeOf, ThemeMode, themeModeOf } from '../theme/AppTheme';
 
 /**
  * 应用入口 Ability。
@@ -22,7 +23,41 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    this.applyEarlyWindowBackground(windowStage);
     this.prepare(windowStage);
+  }
+
+  /**
+   * 在加载页面之前先把窗口底色设置成持久化的主题色。
+   *
+   * 系统启动页只能跟随系统深浅色，无法读取应用内手动设置的主题；这里同步读取
+   * Preferences，让隐藏系统启动页后的窗口首帧即为应用主题色，避免深色模式白屏、
+   * 浅色模式深色闪屏。
+   *
+   * @param windowStage 窗口舞台
+   */
+  private applyEarlyWindowBackground(windowStage: window.WindowStage): void {
+    let attempts: number = 0;
+    const apply: () => void = (): void => {
+      attempts += 1;
+      try {
+        const mainWindow: window.Window = windowStage.getMainWindowSync();
+        const store: preferences.Preferences = preferences.getPreferencesSync(this.context,
+          { name: AppConstants.PREFERENCES_NAME });
+        const raw: string = store.getSync(AppConstants.KEY_THEME, ThemeMode.Light) as string;
+        const mode: ThemeMode = themeModeOf(raw);
+        mainWindow.setWindowBackgroundColor(schemeOf(mode).pageBackground);
+        Logger.info('Early window background applied, mode=' + mode);
+      } catch (error) {
+        // 窗口刚创建时可能尚未就绪（1300002），在首帧前短暂重试
+        if (attempts < 40) {
+          setTimeout(apply, 8);
+        } else {
+          Logger.error('Failed to apply early window background', error);
+        }
+      }
+    };
+    apply();
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {

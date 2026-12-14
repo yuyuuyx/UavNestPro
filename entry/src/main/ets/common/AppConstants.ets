@@ -13,6 +13,10 @@ export class AppConstants {
   static readonly KEY_LOGS: string = 'logs';
   static readonly KEY_NESTS: string = 'nests';
   static readonly KEY_ALERTS: string = 'alerts';
+  static readonly KEY_SAFE_START: string = 'safeStart';
+  static readonly KEY_ALERT_THRESHOLDS: string = 'alertThresholds';
+  /** 地图页常用机巢 ID。 */
+  static readonly KEY_FAVORITES: string = 'favoriteNests';
   static readonly KEY_THEME: string = 'theme';
   static readonly KEY_THEME_MANUAL: string = 'themeManual';
   static readonly KEY_NOTIFICATIONS: string = 'notifications';
@@ -28,6 +32,12 @@ export class AppConstants {
 
   /** 告警最多保留条数。 */
   static readonly MAX_ALERT_COUNT: number = 200;
+
+  /** 01 开发板 24 小时环境历史（30 分钟一个采样桶）。 */
+  static readonly KEY_HISTORY_LINKED: string = 'historyLinked';
+  static readonly HISTORY_BUCKET_MS: number = 30 * 60 * 1000;
+  static readonly HISTORY_WINDOW_MS: number = 24 * 60 * 60 * 1000;
+  static readonly HISTORY_MAX_POINTS: number = 49;
 
   /** 同一设备同类型告警的合并窗口：60 秒内只记一条。 */
   static readonly ALERT_DEDUPE_WINDOW_MS: number = 60000;
@@ -47,8 +57,8 @@ export class AppConstants {
   /** 系统深浅色变化事件。 */
   static readonly EVENT_SYSTEM_THEME_CHANGED: number = 2001;
 
-  /** 演示版本号。 */
-  static readonly APP_VERSION: string = 'v2.2.0';
+  /** 当前版本号。 */
+  static readonly APP_VERSION: string = 'v6.6';
 
   /** 越界坐标判断。 */
   static readonly MIN_LONGITUDE: number = -180;

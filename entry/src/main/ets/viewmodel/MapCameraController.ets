@@ -31,6 +31,10 @@ export class MapCameraController {
   recenter: () => void = () => {
   };
 
+  /** 筛选结果更新后，把相机自适应到当前全部可见机巢。 */
+  fitAll: () => void = () => {
+  };
+
   /** 相机定位到指定机巢。 */
   focus: (nestId: string) => void = () => {
   };
@@ -47,6 +51,8 @@ export class MapCameraController {
     this.zoomOut = () => {
     };
     this.recenter = () => {
+    };
+    this.fitAll = () => {
     };
     this.focus = () => {
     };

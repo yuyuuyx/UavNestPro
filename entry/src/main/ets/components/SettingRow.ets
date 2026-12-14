@@ -51,6 +51,7 @@ export struct SettingRow {
     .width('100%')
     .height(Dimens.SETTING_ROW_HEIGHT)
     .padding({ left: Dimens.CARD_PADDING, right: Dimens.CARD_PADDING })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
     .onClick(() => this.onTap())
   }
 }

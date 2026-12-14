@@ -1,6 +1,9 @@
+
 import { ColorScheme, schemeOf, ThemeMode, themeModeOf } from '../theme/AppTheme';
 import { Dimens } from '../theme/Dimens';
 import {
+  BlurStrategy,
+  hdsMaterial,
   HdsNavigation,
   HdsNavigationMenuItemOptions,
   HdsNavigationTitleMode,
@@ -42,6 +45,8 @@ export struct PageScaffold {
 
   /** 顶部安全区总高度：状态栏 + HDS MINI 标题栏 56vp。 */
   @State private headerSpace: number = 0;
+  /** 首屏内容入场动画状态。 */
+  @State private entered: boolean = false;
   /** 发布顶部高度的 AppStorage 键，供自建 List / Scroll 页面读取。 */
   @Prop headerSpaceKey: string = '';
 
@@ -98,6 +103,11 @@ export struct PageScaffold {
 
   aboutToAppear(): void {
     this.syncHeaderSpace();
+    setTimeout(() => {
+      this.getUIContext().animateTo({ duration: 300, curve: Curve.FastOutSlowIn }, () => {
+        this.entered = true;
+      });
+    }, 0);
   }
 
   /** 唯一的顶部高度计算点：系统状态栏 + HDS MINI 标题栏。 */
@@ -127,7 +137,7 @@ export struct PageScaffold {
   }
 
   private headerContentGap(): number {
-    return Dimens.GAP_SM + 2;
+    return Dimens.HEADER_CONTENT_GAP;
   }
 
   private scrollers(): Scroller[] {
@@ -149,11 +159,15 @@ export struct PageScaffold {
                   top: this.headerSpace + this.headerContentGap(),
                   bottom: this.contentBottomPadding() + this.contentBottomSpace
                 })
+                .opacity(this.entered ? 1 : 0)
+                .translate({ y: this.entered ? 0 : 10 })
               }
               .width('100%')
               .height('100%')
               .scrollBar(BarState.Off)
               .edgeEffect(EdgeEffect.Spring)
+              .friction(Dimens.SCROLL_FRICTION)
+              .flingSpeedLimit(Dimens.FLING_SPEED_LIMIT)
               .align(Alignment.Top)
               .onScrollStart(() => this.onScrollStart())
               .onScrollStop(() => this.onScrollStop())
@@ -164,6 +178,8 @@ export struct PageScaffold {
               .width('100%')
               .height('100%')
               .padding({ bottom: this.contentBottomPadding() })
+              .opacity(this.entered ? 1 : 0)
+              .translate({ y: this.entered ? 0 : 10 })
             }
           }
           .width('100%')
@@ -207,15 +223,23 @@ export struct PageScaffold {
         end: LengthMetrics.vp(Dimens.PAGE_HORIZONTAL)
       },
       style: {
+        // 顶部常驻模糊：HDS 沉浸渐变模糊 + 沉浸材质，滚动/松手后都保持磨砂效果
+        blurStrategy: BlurStrategy.ENABLE,
         scrollEffectOpts: {
           enableScrollEffect: true,
-          scrollEffectType: ScrollEffectType.GRADIENT_BLUR,
+          scrollEffectType: ScrollEffectType.IMMERSIVE_GRADIENT_BLUR,
           blurEffectiveStartOffset: LengthMetrics.vp(0),
           blurEffectiveEndOffset: LengthMetrics.vp(56)
         },
+        systemMaterialEffect: {
+          materialType: hdsMaterial.MaterialType.IMMERSIVE,
+          materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
+        },
         originalStyle: {
           backgroundStyle: {
-            backgroundColor: Color.Transparent
+            backgroundColor: Color.Transparent,
+            blurRadius: 24,
+            maskExtraHeight: 24
           },
           contentStyle: {
             titleStyle: {
@@ -223,7 +247,8 @@ export struct PageScaffold {
               subTitleColor: $r('sys.color.font_secondary')
             },
             backIconStyle: {
-              iconColor: $r('sys.color.font_primary')
+              iconColor: $r('sys.color.font_primary'),
+              backgroundColor: this.scheme().surfaceElevated
             },
             menuStyle: {
               iconColor: $r('sys.color.font_primary')
@@ -232,7 +257,9 @@ export struct PageScaffold {
         },
         scrollEffectStyle: {
           backgroundStyle: {
-            backgroundColor: Color.Transparent
+            backgroundColor: Color.Transparent,
+            blurRadius: 32,
+            maskExtraHeight: 24
           },
           contentStyle: {
             titleStyle: {
@@ -240,7 +267,8 @@ export struct PageScaffold {
               subTitleColor: $r('sys.color.font_secondary')
             },
             backIconStyle: {
-              iconColor: $r('sys.color.font_primary')
+              iconColor: $r('sys.color.font_primary'),
+              backgroundColor: this.scheme().surfaceElevated
             },
             menuStyle: {
               iconColor: $r('sys.color.font_primary')

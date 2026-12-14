@@ -5,7 +5,8 @@ export enum AlertType {
   Water = 'water',
   Tilt = 'tilt',
   Intrusion = 'intrusion',
-  LidTimeout = 'lidTimeout'
+  LidTimeout = 'lidTimeout',
+  Battery = 'battery'
 }
 
 /** 告警等级。 */
@@ -38,6 +39,8 @@ export class AlertRecord {
   time: number = 0;
   state: AlertState = AlertState.Pending;
   read: boolean = false;
+  /** 处理人；未处理时为空。 */
+  handledBy: string = '';
 
   /**
    * 复制告警。
@@ -57,6 +60,7 @@ export class AlertRecord {
     copy.time = this.time;
     copy.state = this.state;
     copy.read = this.read;
+    copy.handledBy = this.handledBy;
     return copy;
   }
 }
@@ -74,6 +78,7 @@ export interface AlertDto {
   time?: number;
   state?: string;
   read?: boolean;
+  handledBy?: string;
 }
 
 /**
@@ -97,6 +102,9 @@ export function alertTypeOf(raw: string | undefined): AlertType {
   }
   if (raw === AlertType.LidTimeout) {
     return AlertType.LidTimeout;
+  }
+  if (raw === AlertType.Battery) {
+    return AlertType.Battery;
   }
   return AlertType.Temperature;
 }
@@ -146,6 +154,7 @@ export function alertFromDto(dto: AlertDto): AlertRecord {
   alert.time = dto.time === undefined ? 0 : dto.time;
   alert.state = alertStateOf(dto.state);
   alert.read = dto.read === true;
+  alert.handledBy = dto.handledBy === undefined ? '' : dto.handledBy;
   return alert;
 }
 
@@ -167,7 +176,8 @@ export function alertToDto(alert: AlertRecord): AlertDto {
     binary: alert.binary,
     time: alert.time,
     state: alert.state,
-    read: alert.read
+    read: alert.read,
+    handledBy: alert.handledBy
   };
   return dto;
 }

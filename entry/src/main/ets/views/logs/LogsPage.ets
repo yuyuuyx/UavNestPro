@@ -1,4 +1,4 @@
-﻿import { formatDateTime } from '../../common/Formatters';
+import { formatDateTime } from '../../common/Formatters';
 import { LogFormatter } from '../../common/LogFormatter';
 import { AuditLog } from '../../model/AuditLog';
 import { Dimens } from '../../theme/Dimens';
@@ -85,7 +85,7 @@ export struct LogsPage {
       .padding({
         left: Dimens.PAGE_HORIZONTAL,
         right: Dimens.PAGE_HORIZONTAL,
-        top: this.headerSpace + Dimens.GAP_MD
+        top: this.headerSpace + Dimens.HEADER_CONTENT_GAP
       })
     } else {
       Column() {
@@ -93,7 +93,7 @@ export struct LogsPage {
           ListItem() {
             Column()
               .width('100%')
-              .height(this.headerSpace + Dimens.GAP_SM)
+              .height(this.headerSpace + Dimens.HEADER_CONTENT_GAP)
           }
           ForEach(this.logs, (log: AuditLog) => {
             ListItem() {
@@ -138,6 +138,8 @@ export struct LogsPage {
         .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
+        .friction(Dimens.SCROLL_FRICTION)
+        .flingSpeedLimit(Dimens.FLING_SPEED_LIMIT)
       }
       .width('100%')
       .layoutWeight(1)

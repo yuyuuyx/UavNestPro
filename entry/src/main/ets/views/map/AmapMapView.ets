@@ -16,6 +16,8 @@ import {
   Marker,
   MarkerOptions,
   MyLocationStyle,
+  OnCameraChangeListener,
+  CameraPosition,
   UiSettings
 } from '@amap/amap_lbs_map3d';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
@@ -41,11 +43,20 @@ export struct AmapMapView {
   /** 机巢列表，变化时重建地图标记。 */
   @Prop @Watch('onNestsChanged') nests: Nest[] = [];
 
+  /** 当前选中的机巢；变化时放大对应标记。 */
+  @Prop @Watch('onSelectedChanged') selectedId: string = '';
+
   /** 跟随应用深浅色，切换地图底图样式。 */
   @StorageProp('themeMode') @Watch('onThemeChanged') themeMode: string = ThemeMode.Light;
 
   /** 卫星图开关；开启时使用卫星底图，不再叠加夜景样式。 */
   @Prop @Watch('onSatelliteChanged') satellite: boolean = false;
+
+  /** 是否允许地图平移手势；全屏底部堆叠卡拖动时关闭，避免与卡片手势冲突。 */
+  @Prop @Watch('onScrollGesturesChanged') scrollGesturesEnabled: boolean = true;
+
+  /** 地图卡入场完成令牌，驱动标记逐个出现。 */
+  @Prop @Watch('onPlayTokenChanged') playToken: number = 0;
 
   /** 相机操作句柄，由本组件填充。 */
   controller: MapCameraController = new MapCameraController();
@@ -58,10 +69,17 @@ export struct AmapMapView {
   onLocateResult: (result: LocateResult) => void = () => {
   };
 
+  /** 相机中心变化（停止移动后）回调，用于更新底部卡片的距离显示。 */
+  onCameraCenterChanged: (latitude: number, longitude: number) => void = () => {
+  };
+
   private mapView: MapView | undefined = undefined;
   private aMap: AMap | undefined = undefined;
   private createdCallback: MapViewCreateCallback = () => {
   };
+  /** 筛选条件变化后，等新一批标记渲染完再自适应相机。 */
+  private pendingFit: boolean = false;
+  private markerTimers: number[] = [];
 
   aboutToAppear(): void {
     Logger.info('Registering AMap map view callback.');
@@ -73,6 +91,7 @@ export struct AmapMapView {
 
   aboutToDisappear(): void {
     Logger.info('Disposing AMap map view.');
+    this.clearMarkerTimers();
     MapViewManager.getInstance().unregisterMapViewCreatedCallback(this.createdCallback);
     this.controller.reset();
     const mapView: MapView | undefined = this.mapView;
@@ -111,18 +130,40 @@ export struct AmapMapView {
     this.aMap = map;
     this.applyUiSettings(map);
     this.applyMapType(map);
+    map.setOnCameraChangeListener(new OnCameraChangeListener(
+      (position: CameraPosition): void => {
+      },
+      (position: CameraPosition): void => {
+        this.onCameraCenterChanged(position.target.latitude, position.target.longitude);
+      }
+    ));
     map.setOnMarkerClickListener((marker: Marker): boolean => {
       this.onSelect(marker.getSnippet());
       return true;
     });
     map.setOnMapClickListener((point: LatLng): void => {
-      this.onSelect('');
+      // 点击地图空白处时切换到离点击点最近的机巢，便于下方卡片联动
+      let nearestId: string = '';
+      let bestDistance: number = Number.MAX_VALUE;
+      for (const nest of this.nests) {
+        const dx: number = nest.longitude - point.longitude;
+        const dy: number = nest.latitude - point.latitude;
+        const distance: number = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          nearestId = nest.id;
+        }
+      }
+      this.onSelect(nearestId);
     });
-    this.renderMarkers();
+    this.renderMarkers(this.playToken > 0);
     this.recenter();
     this.controller.zoomIn = (): void => this.animate(CameraUpdateFactory.zoomIn());
     this.controller.zoomOut = (): void => this.animate(CameraUpdateFactory.zoomOut());
     this.controller.recenter = (): void => this.recenter();
+    this.controller.fitAll = (): void => {
+      this.pendingFit = true;
+    };
     this.controller.focus = (nestId: string): void => this.focusNest(nestId);
     this.controller.locate = (): void => this.locateUser();
     this.controller.ready = true;
@@ -145,6 +186,8 @@ export struct AmapMapView {
     settings.setMyLocationButtonEnabled(false);
     settings.setRotateGesturesEnabled(false);
     settings.setTiltGesturesEnabled(false);
+    settings.setScrollGesturesEnabled(this.scrollGesturesEnabled);
+    settings.setAllGesturesEnabled(this.scrollGesturesEnabled);
   }
 
   /**
@@ -167,27 +210,57 @@ export struct AmapMapView {
    * 标记标题为机巢名称，snippet 复用为机巢 ID，点击时直接回传页面，
    * 并关闭 SDK 默认信息窗，改用页面自己的选中弹卡。
    */
-  private renderMarkers(): void {
+  private renderMarkers(animate: boolean = false): void {
     const map: AMap | undefined = this.aMap;
     if (map === undefined) {
       return;
     }
+    this.clearMarkerTimers();
     map.clear();
     const scheme: ColorScheme = schemeOf(themeModeOf(this.themeMode));
     const iconSizePx: number = this.getUIContext().vp2px(AmapConfig.MARKER_SIZE_VP);
-    for (const nest of this.nests) {
-      const options: MarkerOptions = new MarkerOptions();
-      options.setPosition(new LatLng(nest.latitude, nest.longitude));
-      options.setTitle(nest.name);
-      options.setSnippet(nest.id);
-      options.setAnchor(0.5, 0.5);
-      options.setInfoWindowEnable(false);
-      options.setZIndex(nest.status === NestStatus.Alarm ? 3 : 2);
-      const icon: BitmapDescriptor | undefined = AmapMarkerIcons.of(nest.status, scheme, iconSizePx);
-      if (icon !== undefined) {
-        options.setIcon(icon);
+    if (!animate) {
+      for (const nest of this.nests) {
+        this.addMarker(map, nest, scheme, iconSizePx);
       }
-      map.addMarker(options);
+      return;
+    }
+    this.nests.forEach((nest: Nest, index: number) => {
+      const timer: number = setTimeout(() => {
+        this.addMarker(map, nest, scheme, iconSizePx);
+      }, 80 + index * 100);
+      this.markerTimers.push(timer);
+    });
+  }
+
+  /** 添加单个机巢标记。 */
+  private addMarker(map: AMap, nest: Nest, scheme: ColorScheme, iconSizePx: number): void {
+    const selected: boolean = nest.id === this.selectedId;
+    const options: MarkerOptions = new MarkerOptions();
+    options.setPosition(new LatLng(nest.latitude, nest.longitude));
+    options.setTitle(nest.name);
+    options.setSnippet(nest.id);
+    options.setAnchor(0.5, 0.5);
+    options.setInfoWindowEnable(false);
+    options.setZIndex(selected ? 4 : (nest.status === NestStatus.Alarm ? 3 : 2));
+    const icon: BitmapDescriptor | undefined = AmapMarkerIcons.of(nest.status, scheme,
+      selected ? iconSizePx * 1.35 : iconSizePx);
+    if (icon !== undefined) {
+      options.setIcon(icon);
+    }
+    map.addMarker(options);
+  }
+
+  private clearMarkerTimers(): void {
+    for (const timer of this.markerTimers) {
+      clearTimeout(timer);
+    }
+    this.markerTimers = [];
+  }
+
+  private onPlayTokenChanged(): void {
+    if (this.playToken > 0) {
+      this.renderMarkers(true);
     }
   }
 
@@ -362,6 +435,16 @@ export struct AmapMapView {
 
   onNestsChanged(): void {
     this.renderMarkers();
+    if (this.pendingFit) {
+      this.pendingFit = false;
+      if (this.nests.length > 0) {
+        this.recenter();
+      }
+    }
+  }
+
+  onSelectedChanged(): void {
+    this.renderMarkers();
   }
 
   onThemeChanged(): void {
@@ -379,6 +462,18 @@ export struct AmapMapView {
       return;
     }
     this.applyMapType(map);
+  }
+
+  onScrollGesturesChanged(): void {
+    const map: AMap | undefined = this.aMap;
+    if (map === undefined) {
+      return;
+    }
+    const settings: UiSettings | undefined = map.getUiSettings();
+    if (settings !== undefined) {
+      settings.setScrollGesturesEnabled(this.scrollGesturesEnabled);
+      settings.setAllGesturesEnabled(this.scrollGesturesEnabled);
+    }
   }
 
   build() {

@@ -18,13 +18,13 @@ export enum ValidationError {
 
 /** 账号与密码规则校验。 */
 export class Validators {
-  private static readonly USERNAME_MIN_LENGTH: number = 3;
+  private static readonly USERNAME_MIN_LENGTH: number = 2;
   private static readonly USERNAME_MAX_LENGTH: number = 20;
   private static readonly PASSWORD_MIN_LENGTH: number = 6;
   private static readonly PASSWORD_MAX_LENGTH: number = 32;
 
   /**
-   * 校验用户名：3-20 位字母、数字或下划线。
+   * 校验用户名：2-20 位字母、数字、下划线或中文。
    *
    * @param value 原始输入
    * @returns 校验结果
@@ -37,7 +37,7 @@ export class Validators {
     if (trimmed.length < Validators.USERNAME_MIN_LENGTH || trimmed.length > Validators.USERNAME_MAX_LENGTH) {
       return ValidationError.UsernameLength;
     }
-    if (!/^[A-Za-z0-9_]+$/.test(trimmed)) {
+    if (!/^[A-Za-z0-9_\u4e00-\u9fa5]+$/.test(trimmed)) {
       return ValidationError.UsernameFormat;
     }
     return ValidationError.None;

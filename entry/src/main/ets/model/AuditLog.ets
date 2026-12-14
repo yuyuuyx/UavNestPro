@@ -18,7 +18,10 @@ export enum LogKind {
   AlertHandled = 'alertHandled',
   AlertsAllRead = 'alertsAllRead',
   SelfCheck = 'selfCheck',
-  CommandExecuted = 'commandExecuted'
+  CommandExecuted = 'commandExecuted',
+  MqttConnected = 'mqttConnected',
+  MqttDisconnected = 'mqttDisconnected',
+  MqttMessage = 'mqttMessage'
 }
 
 /** 审计日志记录。 */
@@ -111,6 +114,15 @@ export function logKindOf(raw: string | undefined): LogKind {
   }
   if (raw === LogKind.CommandExecuted) {
     return LogKind.CommandExecuted;
+  }
+  if (raw === LogKind.MqttConnected) {
+    return LogKind.MqttConnected;
+  }
+  if (raw === LogKind.MqttDisconnected) {
+    return LogKind.MqttDisconnected;
+  }
+  if (raw === LogKind.MqttMessage) {
+    return LogKind.MqttMessage;
   }
   return LogKind.SystemStarted;
 }

@@ -36,6 +36,8 @@ export struct FilterChip {
     }
     .alignItems(HorizontalAlign.Center)
     .padding({ left: 2, right: 2 })
+    .animation({ duration: 180, curve: Curve.EaseOut })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
     .onClick(() => this.onTap())
   }
 }

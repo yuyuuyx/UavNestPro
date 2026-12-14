@@ -1,4 +1,4 @@
-﻿import { Dimens } from '../theme/Dimens';
+import { Dimens } from '../theme/Dimens';
 import { ColorScheme, schemeOf, ThemeMode, themeModeOf } from '../theme/AppTheme';
 
 /** 首页轮播单项。 */
@@ -19,7 +19,8 @@ class HomeBannerSlide {
 export struct HomeBanner {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
   @Prop bannerHeight: number = Dimens.HOME_BANNER_NARROW;
-  @Prop autoPlayInterval: number = 4500;
+  /** 自动轮播间隔：3 秒一轮。 */
+  @Prop autoPlayInterval: number = 3000;
   onLearnMore: (index: number) => void = () => {
   };
 
@@ -81,6 +82,7 @@ export struct HomeBanner {
     .borderRadius(18)
     .backgroundColor('rgba(10, 32, 62, 0.28)')
     .border({ width: 1, color: 'rgba(255, 255, 255, 0.36)' })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.86 })
     .onClick(() => {
       this.pause();
       if (previous) {
@@ -163,6 +165,7 @@ export struct HomeBanner {
         .backgroundColor('rgba(255, 255, 255, 0.18)')
         .border({ width: 1, color: 'rgba(255, 255, 255, 0.46)' })
         .margin({ top: 4 })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
         .onClick(() => this.onLearnMore(index))
       }
       .alignItems(HorizontalAlign.Start)

@@ -152,6 +152,8 @@ export struct AlertCard {
       color: this.selected ? this.scheme().accent : this.scheme().border
     })
     .opacity(this.alert.read ? 0.86 : 1)
+    .animation({ duration: 180, curve: Curve.EaseOut })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.975 })
     .onClick(() => {
       // 长按已经弹出删除确认，松手后的点击不再触发展开/多选。
       if (this.suppressClick) {
@@ -187,6 +189,7 @@ export struct AlertCard {
       .border({ width: primary ? 0 : 1, color: this.scheme().border })
       .padding({ left: 12, right: 12, top: 7, bottom: 7 })
       .borderRadius(Dimens.RADIUS_SMALL)
+      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
       .onClick(action)
   }
 }

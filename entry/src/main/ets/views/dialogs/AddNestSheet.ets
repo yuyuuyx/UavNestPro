@@ -148,6 +148,8 @@ export struct AddNestSheet {
         .constraintSize({ maxHeight: 360 })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
+        .friction(Dimens.SCROLL_FRICTION)
+        .flingSpeedLimit(Dimens.FLING_SPEED_LIMIT)
 
         Row({ space: Dimens.GAP_SM }) {
           Column() {

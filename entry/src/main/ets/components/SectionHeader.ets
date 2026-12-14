@@ -32,6 +32,7 @@ export struct SectionHeader {
         Text(this.actionLabel)
           .fontSize(Dimens.FONT_SMALL)
           .fontColor(this.scheme().accent)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
           .onClick(() => this.onAction())
       }
     }

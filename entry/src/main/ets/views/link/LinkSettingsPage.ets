@@ -1,4 +1,5 @@
 import { DeviceLink, LinkConfig } from '../../link/DeviceLink';
+import { MqttLogEntry } from '../../link/MqttLog';
 import { ColorScheme, schemeOf, ThemeMode, themeModeOf } from '../../theme/AppTheme';
 import { Dimens } from '../../theme/Dimens';
 import { AppButton, ButtonKind } from '../../components/AppButton';
@@ -19,6 +20,8 @@ export struct LinkSettingsPage {
   @Prop stateText: string = '未连接';
   /** 最近一次失败原因。 */
   @Prop lastError: string = '';
+  /** MQTT 实时日志，最新的在前。 */
+  @Prop mqttLogs: MqttLogEntry[] = [];
 
   onBack: () => void = () => {
   };
@@ -98,6 +101,29 @@ export struct LinkSettingsPage {
       return this.scheme().danger;
     }
     return this.scheme().textTertiary;
+  }
+
+  private timeText(time: number): string {
+    const date: Date = new Date(time);
+    return ('0' + date.getHours().toString()).slice(-2) + ':' +
+      ('0' + date.getMinutes().toString()).slice(-2) + ':' +
+      ('0' + date.getSeconds().toString()).slice(-2);
+  }
+
+  private logColor(tag: string): string {
+    if (tag === '接收') {
+      return this.scheme().accent;
+    }
+    if (tag === '连接') {
+      return this.scheme().success;
+    }
+    if (tag === '失败') {
+      return this.scheme().danger;
+    }
+    if (tag === '断开') {
+      return this.scheme().warning;
+    }
+    return this.scheme().statGreenAccent;
   }
 
   build() {
@@ -283,6 +309,67 @@ export struct LinkSettingsPage {
       .width('100%')
       .margin({ top: Dimens.GAP_SM })
 
+      Column({ space: 8 }) {
+        Row() {
+          Text('实时日志')
+            .fontSize(Dimens.FONT_SMALL)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.scheme().textSecondary)
+          Blank()
+          Text(this.mqttLogs.length.toString() + ' 条')
+            .fontSize(Dimens.FONT_CAPTION)
+            .fontColor(this.scheme().textTertiary)
+        }
+        .width('100%')
+
+        if (this.mqttLogs.length === 0) {
+          Text('连接后显示 MQTT 连接与收发日志')
+            .width('100%')
+            .fontSize(Dimens.FONT_CAPTION)
+            .fontColor(this.scheme().textTertiary)
+            .padding({ top: 6, bottom: 6 })
+        } else {
+          ForEach(this.mqttLogs.slice(0, 8), (entry: MqttLogEntry, index: number) => {
+            Row({ space: 8 }) {
+              Text(this.timeText(entry.time))
+                .fontSize(Dimens.FONT_CAPTION)
+                .fontColor(this.scheme().textTertiary)
+              Text(entry.tag)
+                .fontSize(Dimens.FONT_CAPTION)
+                .fontColor(this.logColor(entry.tag))
+                .width(30)
+              Column({ space: 2 }) {
+                Text(entry.topic)
+                  .width('100%')
+                  .fontSize(Dimens.FONT_CAPTION)
+                  .fontColor(this.scheme().textPrimary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                if (entry.detail.length > 0) {
+                  Text(entry.detail)
+                    .width('100%')
+                    .fontSize(Dimens.FONT_CAPTION)
+                    .fontColor(this.scheme().textTertiary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                }
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Top)
+            .padding({ top: 3, bottom: 3 })
+          }, (entry: MqttLogEntry, index: number) => entry.time.toString() + entry.tag + index.toString())
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding(Dimens.GAP_MD)
+      .borderRadius(Dimens.RADIUS_MEDIUM)
+      .backgroundColor(this.scheme().surfaceMuted)
+      .margin({ top: Dimens.GAP_MD })
+
       Column({ space: 6 }) {
         Text('主题约定')
           .fontSize(Dimens.FONT_SMALL)
@@ -303,13 +390,6 @@ export struct LinkSettingsPage {
       .borderRadius(Dimens.RADIUS_MEDIUM)
       .backgroundColor(this.scheme().surfaceMuted)
       .margin({ top: Dimens.GAP_LG })
-
-      Text('提示：开发板需与手机网络互通；若开发板连的是公网 EMQX，这里直接填公网地址与 1883 端口。')
-        .width('100%')
-        .fontSize(Dimens.FONT_CAPTION)
-        .lineHeight(16)
-        .fontColor(this.scheme().textTertiary)
-        .margin({ top: Dimens.GAP_MD })
     }
     .width('100%')
     .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL })

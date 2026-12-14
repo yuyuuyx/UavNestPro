@@ -6,7 +6,8 @@ export enum AuthError {
   UserNotFound,
   WrongPassword,
   Locked,
-  UsernameTaken
+  UsernameTaken,
+  Forbidden
 }
 
 /** 登录 / 注册结果。 */

@@ -18,6 +18,8 @@ export struct NestCard {
   @Prop nest: Nest = new Nest();
   @Prop selectMode: boolean = false;
   @Prop selected: boolean = false;
+  /** 是否已加入地图常用机巢（仅展示星标）。 */
+  @Prop favorite: boolean = false;
   onOpen: () => void = () => {
   };
   onToggleSelect: () => void = () => {
@@ -132,6 +134,12 @@ export struct NestCard {
         Text('更新于 ' + formatRelativeTime(this.nest.updatedAt))
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.nest.status === NestStatus.Alarm ? this.scheme().danger : this.scheme().textTertiary)
+        if (this.favorite) {
+          SymbolGlyph($r('sys.symbol.star_fill'))
+            .fontSize(11)
+            .fontColor([this.scheme().accent])
+            .margin({ left: 4 })
+        }
       }
       .width('100%')
       .margin({ top: Dimens.GAP_MD })
@@ -145,6 +153,8 @@ export struct NestCard {
       color: this.selected ? this.scheme().accent : this.scheme().border
     })
     .shadow({ radius: 10, color: this.scheme().shadow, offsetX: 0, offsetY: 3 })
+    .animation({ duration: 180, curve: Curve.EaseOut })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.975 })
     .onClick(() => {
       // 长按已经弹出删除确认，松手后的点击不再进入详情。
       if (this.suppressClick) {

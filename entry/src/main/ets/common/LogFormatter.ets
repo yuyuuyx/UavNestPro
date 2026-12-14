@@ -55,6 +55,15 @@ export class LogFormatter {
     if (log.kind === LogKind.CommandExecuted) {
       return '远程控制';
     }
+    if (log.kind === LogKind.MqttConnected) {
+      return 'MQTT 已连接';
+    }
+    if (log.kind === LogKind.MqttDisconnected) {
+      return 'MQTT 已断开';
+    }
+    if (log.kind === LogKind.MqttMessage) {
+      return 'MQTT 消息';
+    }
     return '系统启动';
   }
 
@@ -113,6 +122,15 @@ export class LogFormatter {
     if (log.kind === LogKind.CommandExecuted) {
       return log.firstArgument + ' 执行 ' + commandText(log.secondArgument) + ' 成功';
     }
+    if (log.kind === LogKind.MqttConnected) {
+      return '已连接 ' + log.firstArgument;
+    }
+    if (log.kind === LogKind.MqttDisconnected) {
+      return '连接断开：' + log.firstArgument;
+    }
+    if (log.kind === LogKind.MqttMessage) {
+      return log.firstArgument + ' · ' + log.secondArgument;
+    }
     return '后台日志已就绪';
   }
 
@@ -128,8 +146,15 @@ export class LogFormatter {
       return scheme.danger;
     }
     if (log.kind === LogKind.LoginSucceeded || log.kind === LogKind.Registered ||
-      log.kind === LogKind.CommandExecuted || log.kind === LogKind.SelfCheck) {
+      log.kind === LogKind.CommandExecuted || log.kind === LogKind.SelfCheck ||
+      log.kind === LogKind.MqttConnected) {
       return scheme.success;
+    }
+    if (log.kind === LogKind.MqttMessage) {
+      return scheme.accent;
+    }
+    if (log.kind === LogKind.MqttDisconnected) {
+      return scheme.warning;
     }
     if (log.kind === LogKind.AlertRead || log.kind === LogKind.AlertHandled) {
       return scheme.warning;

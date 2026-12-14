@@ -29,6 +29,18 @@ export struct NestSceneView {
   /** 是否充电中，用于状态文案。 */
   @Prop @Watch('onNestStateChanged') charging: boolean = false;
 
+  /** 机巢是否离线：离线时三维模型的状态灯熄灭。 */
+  @Prop @Watch('onNestStateChanged') offline: boolean = false;
+
+  /** 机巢是否告警：告警时三维模型的状态灯为红色。 */
+  @Prop @Watch('onNestStateChanged') alert: boolean = false;
+
+  /** 没有开发板实时 / 历史数据时，状态文案显示暂无实时数据。 */
+  @Prop noData: boolean = false;
+
+  /** 机巢现场照片；点击「现场照片」时覆盖三维画面。 */
+  @Prop photo: Resource = $r('app.media.nest_photo_1');
+
   /** 画布高度（vp）。 */
   @Prop stageHeight: number = 300;
 
@@ -46,6 +58,8 @@ export struct NestSceneView {
   controller: NestSceneController = new NestSceneController();
 
   @State statusText: string = '舱盖已关闭 · 无人机待机';
+  /** 当前是否显示现场照片（替代三维白模）。 */
+  @State showPhoto: boolean = false;
 
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private context: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
@@ -68,6 +82,7 @@ export struct NestSceneView {
     this.applyTheme();
     this.state.autoRotate = this.autoRotate;
     this.state.syncFrom(this.lid === LidState.Open, this.charging);
+    this.state.setLinkState(this.offline, this.alert);
     this.statusText = this.state.statusText;
     this.bindController();
     this.lastTickAt = Date.now();
@@ -102,6 +117,7 @@ export struct NestSceneView {
     this.controller.startCharging = (): void => this.state.requestCharge();
     this.controller.stopCharging = (): void => this.state.requestStopCharge();
     this.controller.emergencyStop = (): void => this.state.requestStop();
+    this.controller.resetView = (): void => this.resetCamera();
     this.controller.ready = true;
   }
 
@@ -112,6 +128,7 @@ export struct NestSceneView {
 
   onNestStateChanged(): void {
     this.state.syncFrom(this.lid === LidState.Open, this.charging);
+    this.state.setLinkState(this.offline, this.alert);
   }
 
   onAutoRotateChanged(): void {
@@ -138,6 +155,11 @@ export struct NestSceneView {
     }
     if (!this.onScreen) {
       // 画布被滚出可视区后停止重绘，滑动时不再和列表抢 UI 线程
+      this.lastTickAt = now;
+      return;
+    }
+    if (this.showPhoto) {
+      // 现场照片覆盖三维画面时停止动画，切回模型时重新计时
       this.lastTickAt = now;
       return;
     }
@@ -176,6 +198,7 @@ export struct NestSceneView {
 
   /** 恢复默认视角并重新开启自动旋转。 */
   private resetCamera(): void {
+    this.showPhoto = false;
     this.state.yaw = 0.62;
     this.state.pitch = 0.38;
     this.state.distance = 9.8;
@@ -233,11 +256,18 @@ export struct NestSceneView {
             )
           )
 
+        if (this.showPhoto) {
+          Image(this.photo)
+            .width('100%')
+            .height(this.stageHeight)
+            .objectFit(ImageFit.Cover)
+        }
+
         Row({ space: 6 }) {
           Text('●')
             .fontSize(8)
             .fontColor(this.scheme().accent)
-          Text(this.statusText)
+          Text(this.noData ? '暂无实时数据' : this.statusText)
             .fontSize(Dimens.FONT_CAPTION)
             .fontColor(this.scheme().textSecondary)
             .maxLines(1)
@@ -256,15 +286,17 @@ export struct NestSceneView {
       .clip(true)
 
       Row() {
-        Text('拖动旋转 · 双指缩放')
+        Text(this.showPhoto ? '现场照片 · 点击切换三维模型' : '拖动旋转 · 双指缩放')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().textTertiary)
         Blank()
-        Text('复位视角')
+        Text(this.showPhoto ? '三维模型' : '现场照片')
           .fontSize(Dimens.FONT_CAPTION)
           .fontColor(this.scheme().accent)
           .padding({ left: 8, right: 2, top: 4, bottom: 4 })
-          .onClick(() => this.resetCamera())
+          .onClick(() => {
+            this.showPhoto = !this.showPhoto;
+          })
       }
       .width('100%')
       .padding({ left: 14, right: 12, top: 6, bottom: 8 })

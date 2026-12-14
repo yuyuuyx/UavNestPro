@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 应用主题。
  *
  * 采用语义化色板（surface / textPrimary / accent 等），界面只依赖语义而不是具体色值，
@@ -45,6 +45,8 @@ export class ColorScheme {
   glassRow: string = 'rgba(255, 255, 255, 0.62)';
   barBackground: string = 'rgba(255, 255, 255, 0.94)';
   tabInactive: string = '#93A5B9';
+  /** 底部页签选中态底色：需要比 accentSoft 更明显，避免在悬浮底栏上看不清。 */
+  tabSelected: string = '#D5E5FF';
   inputBackground: string = '#F6F9FD';
   placeholder: string = '#A4B2C4';
   toastBackground: string = 'rgba(15, 23, 42, 0.92)';
@@ -82,7 +84,14 @@ export class ColorScheme {
   /** 首页玻璃卡片。 */
   homeGlass: string = 'rgba(255, 255, 255, 0.72)';
   homeGlassBorder: string = 'rgba(255, 255, 255, 0.88)';
+  /** 首页卡片上的图标底座。 */
+  homeChip: string = 'rgba(255, 255, 255, 0.66)';
   homeHeroScrim: string = 'rgba(8, 32, 66, 0.72)';
+  /** 统计卡图标强调色。 */
+  statBlueAccent: string = '#2563EB';
+  statGreenAccent: string = '#16A34A';
+  statRedAccent: string = '#EF4444';
+  statAmberAccent: string = '#F59E0B';
   /** 统计卡渐变底色。 */
   statBlueStart: string = '#E9F2FF';
   statBlueEnd: string = '#D7E7FF';
@@ -92,6 +101,14 @@ export class ColorScheme {
   statRedEnd: string = '#FFE0E0';
   statAmberStart: string = '#FFF7E8';
   statAmberEnd: string = '#FFEAC4';
+
+  /** 环境监测卡片：玻璃渐变底与四项指标色。 */
+  envCardStart: string = 'rgba(233, 243, 255, 0.94)';
+  envCardEnd: string = 'rgba(249, 252, 255, 0.84)';
+  envTempAccent: string = '#F97316';
+  envHumidityAccent: string = '#3B82F6';
+  envLightAccent: string = '#F59E0B';
+  envBatteryAccent: string = '#10B981';
 }
 
 function createDarkScheme(): ColorScheme {
@@ -128,6 +145,7 @@ function createDarkScheme(): ColorScheme {
   scheme.glassRow = 'rgba(32, 48, 70, 0.62)';
   scheme.barBackground = 'rgba(26, 41, 64, 0.94)';
   scheme.tabInactive = '#8398B3';
+  scheme.tabSelected = '#2A4A73';
   scheme.inputBackground = '#22344C';
   scheme.placeholder = '#7B8EA6';
   scheme.toastBackground = 'rgba(226, 232, 240, 0.94)';
@@ -146,6 +164,34 @@ function createDarkScheme(): ColorScheme {
   scheme.mapWater = '#1D3350';
   scheme.mapRoad = '#24405F';
   scheme.mapPark = '#1E3A2F';
+
+  // 首页是卡片式监控大屏：深色模式下必须同步替换玻璃卡、统计卡渐变与图标色，
+  // 否则浅色卡片上的浅色文字会失去可读性。
+  scheme.homeBackgroundTop = '#0F1A2B';
+  scheme.homeBackgroundBottom = '#0B1420';
+  scheme.homeGlass = 'rgba(30, 46, 68, 0.78)';
+  scheme.homeGlassBorder = 'rgba(120, 145, 175, 0.22)';
+  scheme.homeChip = 'rgba(255, 255, 255, 0.10)';
+  scheme.homeHeroScrim = 'rgba(4, 14, 28, 0.78)';
+  scheme.statBlueAccent = '#60A5FA';
+  scheme.statGreenAccent = '#34D399';
+  scheme.statRedAccent = '#F87171';
+  scheme.statAmberAccent = '#FBBF24';
+  scheme.statBlueStart = '#16294A';
+  scheme.statBlueEnd = '#1B3557';
+  scheme.statGreenStart = '#12352C';
+  scheme.statGreenEnd = '#174437';
+  scheme.statRedStart = '#3A1F26';
+  scheme.statRedEnd = '#4A242C';
+  scheme.statAmberStart = '#3A2E17';
+  scheme.statAmberEnd = '#4A3A1D';
+
+  scheme.envCardStart = 'rgba(28, 47, 74, 0.94)';
+  scheme.envCardEnd = 'rgba(21, 37, 59, 0.88)';
+  scheme.envTempAccent = '#FB923C';
+  scheme.envHumidityAccent = '#60A5FA';
+  scheme.envLightAccent = '#FBBF24';
+  scheme.envBatteryAccent = '#34D399';
   return scheme;
 }
 

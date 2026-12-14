@@ -22,7 +22,7 @@ export struct EditAccountDialog {
   @State private username: string = '';
   @State private password: string = '';
   @State private originalUsername: string = '';
-  @State private role: UserRole = UserRole.User;
+  @State private role: UserRole = UserRole.Visitor;
   @State private usernameError: ValidationError = ValidationError.None;
   @State private passwordError: ValidationError = ValidationError.None;
   @State private message: string = '';
@@ -48,10 +48,10 @@ export struct EditAccountDialog {
       return '请输入用户名';
     }
     if (error === ValidationError.UsernameLength) {
-      return '用户名长度应为 3-20 个字符';
+      return '用户名长度应为 2-20 个字符';
     }
     if (error === ValidationError.UsernameFormat) {
-      return '用户名仅支持字母、数字和下划线';
+      return '用户名仅支持字母、数字、下划线或中文';
     }
     if (error === ValidationError.PasswordEmpty) {
       return '请输入密码';

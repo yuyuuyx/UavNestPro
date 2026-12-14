@@ -1,5 +1,6 @@
-﻿import { ThemeMode, schemeOf, themeModeOf, ColorScheme } from '../theme/AppTheme';
+import { ThemeMode, schemeOf, themeModeOf, ColorScheme } from '../theme/AppTheme';
 import { Dimens } from '../theme/Dimens';
+import { AppMaterial } from '../common/AppMaterial';
 
 /**
  * 圆形图标按钮。
@@ -14,6 +15,8 @@ export struct AppIconButton {
   @Prop danger: boolean = false;
   @Prop buttonSize: number = Dimens.ICON_BUTTON;
   @Prop iconSize: number = Dimens.ICON_MEDIUM;
+  /** 是否使用不透明底色（标题栏等悬浮在滚动内容之上的位置）。 */
+  @Prop opaque: boolean = false;
   onTap: () => void = () => {
   };
 
@@ -29,7 +32,7 @@ export struct AppIconButton {
     if (this.danger) {
       return scheme.dangerSoft;
     }
-    return scheme.surfaceElevated;
+    return this.opaque ? scheme.surface : scheme.surfaceElevated;
   }
 
   private iconColor(): string {
@@ -58,6 +61,8 @@ export struct AppIconButton {
       offsetX: 0,
       offsetY: 4
     })
+    .systemMaterial(AppMaterial.overlay())
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.86 })
     .onClick(() => this.onTap())
   }
 }

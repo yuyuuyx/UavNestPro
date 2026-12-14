@@ -22,6 +22,34 @@ export function formatDateTime(timestamp: number): string {
 }
 
 /**
+ * 格式化为 HH:mm。
+ *
+ * @param timestamp 毫秒时间戳
+ * @returns 时间文本
+ */
+export function formatHourMinute(timestamp: number): string {
+  if (timestamp <= 0) {
+    return '--:--';
+  }
+  const date: Date = new Date(timestamp);
+  return padTwo(date.getHours()) + ':' + padTwo(date.getMinutes());
+}
+
+/**
+ * 格式化为 HH:mm:ss。
+ *
+ * @param timestamp 毫秒时间戳
+ * @returns 时间文本
+ */
+export function formatClock(timestamp: number): string {
+  if (timestamp <= 0) {
+    return '--:--:--';
+  }
+  const date: Date = new Date(timestamp);
+  return padTwo(date.getHours()) + ':' + padTwo(date.getMinutes()) + ':' + padTwo(date.getSeconds());
+}
+
+/**
  * 格式化相对时间。
  *
  * @param timestamp 毫秒时间戳
@@ -151,21 +179,24 @@ export function alertLevelText(level: AlertLevel): string {
  */
 export function alertTypeText(type: AlertType): string {
   if (type === AlertType.Temperature) {
-    return '温度超限';
+    return '温度告警';
   }
   if (type === AlertType.Smoke) {
-    return '烟雾报警';
+    return '烟雾告警';
   }
   if (type === AlertType.Water) {
-    return '水浸检测';
+    return '水浸告警';
   }
   if (type === AlertType.Tilt) {
-    return '倾角异常';
+    return '倾角告警';
   }
   if (type === AlertType.Intrusion) {
-    return '人体入侵';
+    return '人体入侵告警';
   }
-  return '舱盖未关';
+  if (type === AlertType.Battery) {
+    return '低电量告警';
+  }
+  return '舱盖未关告警';
 }
 
 /**
@@ -175,7 +206,13 @@ export function alertTypeText(type: AlertType): string {
  * @returns 文案
  */
 export function roleText(role: UserRole): string {
-  return role === UserRole.Admin ? '管理员' : '普通用户';
+  if (role === UserRole.Admin) {
+    return '管理员';
+  }
+  if (role === UserRole.Operator) {
+    return '操作员';
+  }
+  return '访客';
 }
 
 /**

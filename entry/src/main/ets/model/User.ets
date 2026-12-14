@@ -2,8 +2,9 @@
  * 账号、角色与会话模型。
  */
 export enum UserRole {
-  Admin = 'admin',
-  User = 'user'
+  Visitor = 'visitor',
+  Operator = 'operator',
+  Admin = 'admin'
 }
 
 /** 功能权限。 */
@@ -25,7 +26,10 @@ export function permissionsOf(role: UserRole): Permission[] {
   if (role === UserRole.Admin) {
     return [Permission.Monitor, Permission.Control, Permission.Config, Permission.Audit, Permission.ManageUsers];
   }
-  return [Permission.Monitor, Permission.Control];
+  if (role === UserRole.Operator) {
+    return [Permission.Monitor, Permission.Control];
+  }
+  return [Permission.Monitor];
 }
 
 /** 本地账号。演示项目明文保存密码，正式项目必须改为服务端鉴权与哈希存储。 */
@@ -34,7 +38,8 @@ export class Account {
   username: string = '';
   password: string = '';
   displayName: string = '';
-  role: UserRole = UserRole.User;
+  avatarUri: string = '';
+  role: UserRole = UserRole.Visitor;
   createdAt: number = 0;
 
   /**
@@ -48,6 +53,7 @@ export class Account {
     copy.username = this.username;
     copy.password = this.password;
     copy.displayName = this.displayName;
+    copy.avatarUri = this.avatarUri;
     copy.role = this.role;
     copy.createdAt = this.createdAt;
     return copy;
@@ -59,7 +65,8 @@ export class Session {
   accountId: string = '';
   username: string = '';
   displayName: string = '';
-  role: UserRole = UserRole.User;
+  avatarUri: string = '';
+  role: UserRole = UserRole.Visitor;
   issuedAt: number = 0;
   expiresAt: number = 0;
 
@@ -73,6 +80,7 @@ export class Session {
     copy.accountId = this.accountId;
     copy.username = this.username;
     copy.displayName = this.displayName;
+    copy.avatarUri = this.avatarUri;
     copy.role = this.role;
     copy.issuedAt = this.issuedAt;
     copy.expiresAt = this.expiresAt;
@@ -86,6 +94,7 @@ export interface AccountDto {
   username?: string;
   password?: string;
   displayName?: string;
+  avatarUri?: string;
   role?: string;
   createdAt?: number;
 }
@@ -95,6 +104,7 @@ export interface SessionDto {
   accountId?: string;
   username?: string;
   displayName?: string;
+  avatarUri?: string;
   role?: string;
   issuedAt?: number;
   expiresAt?: number;
@@ -107,7 +117,13 @@ export interface SessionDto {
  * @returns 角色
  */
 export function roleOf(raw: string | undefined): UserRole {
-  return raw === UserRole.Admin ? UserRole.Admin : UserRole.User;
+  if (raw === UserRole.Admin) {
+    return UserRole.Admin;
+  }
+  if (raw === UserRole.Operator || raw === 'user') {
+    return UserRole.Operator;
+  }
+  return UserRole.Visitor;
 }
 
 /**
@@ -122,6 +138,7 @@ export function accountFromDto(dto: AccountDto): Account {
   account.username = dto.username === undefined ? '' : dto.username;
   account.password = dto.password === undefined ? '' : dto.password;
   account.displayName = dto.displayName === undefined ? '' : dto.displayName;
+  account.avatarUri = dto.avatarUri === undefined ? '' : dto.avatarUri;
   account.role = roleOf(dto.role);
   account.createdAt = dto.createdAt === undefined ? 0 : dto.createdAt;
   return account;
@@ -139,6 +156,7 @@ export function accountToDto(account: Account): AccountDto {
     username: account.username,
     password: account.password,
     displayName: account.displayName,
+    avatarUri: account.avatarUri,
     role: account.role,
     createdAt: account.createdAt
   };
@@ -156,6 +174,7 @@ export function sessionFromDto(dto: SessionDto): Session {
   session.accountId = dto.accountId === undefined ? '' : dto.accountId;
   session.username = dto.username === undefined ? '' : dto.username;
   session.displayName = dto.displayName === undefined ? '' : dto.displayName;
+  session.avatarUri = dto.avatarUri === undefined ? '' : dto.avatarUri;
   session.role = roleOf(dto.role);
   session.issuedAt = dto.issuedAt === undefined ? 0 : dto.issuedAt;
   session.expiresAt = dto.expiresAt === undefined ? 0 : dto.expiresAt;
@@ -173,6 +192,7 @@ export function sessionToDto(session: Session): SessionDto {
     accountId: session.accountId,
     username: session.username,
     displayName: session.displayName,
+    avatarUri: session.avatarUri,
     role: session.role,
     issuedAt: session.issuedAt,
     expiresAt: session.expiresAt

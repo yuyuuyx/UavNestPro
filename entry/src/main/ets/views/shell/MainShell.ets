@@ -1,9 +1,9 @@
-﻿import { AlertRecord } from '../../model/Alert';
+import { AlertRecord } from '../../model/Alert';
 import { Nest } from '../../model/Nest';
+import { HomeFilter } from '../../viewmodel/NestFilter';
 import { UserRole } from '../../model/User';
 import { HdsTabs, hdsMaterial } from '@kit.UIDesignKit';
 import { Dimens } from '../../theme/Dimens';
-import { AppMaterial } from '../../common/AppMaterial';
 import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
 import { ThemeMode, ColorScheme, schemeOf, themeModeOf } from '../../theme/AppTheme';
 import { DeviceCapabilities } from '../../common/DeviceCapabilities';
@@ -14,8 +14,10 @@ import { HomeTab } from '../home/HomeTab';
 import { MapTab } from '../map/MapTab';
 import { AlertsTab } from '../alerts/AlertsTab';
 import { ProfileTab } from '../profile/ProfileTab';
+import { AlertScope } from '../../viewmodel/AlertStats';
+import { AppMaterial } from '../../common/AppMaterial';
 
-/** 主界面页签。 */
+/** 主界面页签�?*/
 enum MainTab {
   Home = 0,
   Map = 1,
@@ -23,39 +25,59 @@ enum MainTab {
   Profile = 3
 }
 
-/** 主界面骨架：固定标题栏 + 内容滚动区 + 悬浮底栏 + 更多菜单。 */
+/** 主界面骨架：固定标题�?+ 内容滚动�?+ 悬浮底栏 + 更多菜单�?*/
 @Component
 export struct MainShell {
   @StorageProp('themeMode') themeMode: string = ThemeMode.Light;
+  @StorageLink('alertRevision') alertRevision: number = 0;
   @Prop @Watch('onSignedInChanged') signedIn: boolean = false;
+  /** 请求回到首页的令牌�?*/
+  @Prop @Watch('onHomeRequestChanged') homeRequest: number = 0;
+  /** 当前页签变化回调，供页面返回逻辑判断�?*/
+  onTabChange: (tab: number) => void = () => {
+  };
   @Prop username: string = '';
   @Prop displayName: string = '';
-  @Prop role: UserRole = UserRole.User;
+  @Prop avatarUri: string = '';
+  @Prop role: UserRole = UserRole.Visitor;
   @Prop nests: Nest[] = [];
   @Prop alerts: AlertRecord[] = [];
   @Prop notificationsEnabled: boolean = true;
   @Prop followSystemTheme: boolean = true;
-  /** 底部手势区高度，由窗口层统一发布，悬浮底栏与列表末尾留白共用。 */
+  /** 最近一次数据同步时间，用于首页运行动态�?*/
+  @Prop lastSyncAt: number = 0;
+  /** 底部手势区高度，由窗口层统一发布，悬浮底栏与列表末尾留白共用�?*/
   @StorageProp('safeAreaBottom') bottomInset: number = 0;
-  /** 设备接入状态文案。 */
+  /** 设备接入状态文案�?*/
   @Prop linkText: string = 'MQTT 未连接';
-  /** 顶部扫码入口。 */
+  /** 顶部扫码入口�?*/
   onScan: () => void = () => {
   };
 
-  /** 打开设备接入设置。 */
+  /** 打开设备接入设置�?*/
   onOpenLink: () => void = () => {
+  };
+
+  /** 打开本地机巢数据编辑页�?*/
+  onEditNestData: () => void = () => {
   };
 
   onSignIn: () => void = () => {
   };
+  /** 打开告警记录页（概览卡片 / 首页最新告警）�?*/
+  onOpenAlertRecords: (scope: AlertScope) => void = () => {
+  };
+  onOpenTimeline: () => void = () => {
+  };
+  onOpenAlertSettings: () => void = () => {
+  };
+  onOpenProfileEdit: () => void = () => {
+  };
+  onOpenAccountSecurity: () => void = () => {
+  };
   onAddNest: () => void = () => {
   };
   onOpenDetail: (nestId: string) => void = () => {
-  };
-  onReadAlert: (alertId: string) => void = () => {
-  };
-  onResolveAlert: (alertId: string) => void = () => {
   };
   onMarkAllRead: () => void = () => {
   };
@@ -83,23 +105,44 @@ export struct MainShell {
   };
   onDeleteAlerts: (alertIds: string[]) => void = () => {
   };
+  /** 打开环境趋势页�?*/
+  onOpenEnvTrend: () => void = () => {
+  };
+  /** 打开「了解更多」警方提示海报�?*/
+  onOpenNotice: () => void = () => {
+  };
+  /** 打开按状态筛选的设备列表�?*/
+  onOpenNestList: (filter: HomeFilter) => void = () => {
+  };
+  /** 打开设备列表（点击添加常用模式）�?*/
+  onOpenFavoriteList: () => void = () => {
+  };
+  /** 地图页常用机巢�?*/
+  @Prop favoriteIds: string[] = [];
 
   @StorageProp('safeAreaTop') safeTop: number = 0;
   @StorageProp('pageHeaderSpace') headerSpace: number = 84;
 
-  @State private activeTab: MainTab = MainTab.Home;
+  @State @Watch('onActiveTabChanged') private activeTab: MainTab = MainTab.Home;
+  /** 页签切换方向�? = 从左进入�?1 = 从右进入（都按从上到下顺序）�?*/
+  @State private revealDirection: number = 1;
+  /** 每次页签切换递增，驱动目标页卡片分段入场�?*/
+  @State private revealToken: number = 0;
+  /** 本次切换是否播放卡片入场动画：点击底栏为 true，滑动为 false�?*/
+  private lastBarClickAt: number = 0;
+  private previousTab: MainTab = MainTab.Home;
   @State private refreshing: boolean = false;
-  @State private searchMode: boolean = false;
+  @StorageLink('mainSearchMode') @Watch('onSearchModeChanged') private searchMode: boolean = false;
   @State private query: string = '';
   @State private selectMode: boolean = false;
   @State private selectedIds: string[] = [];
 
-  /** 每个页签独立的滚动控制器，切换页签时只复位目标页签。 */
+  /** 每个页签独立的滚动控制器，切换页签时只复位目标页签�?*/
   private readonly homeScroller: Scroller = new Scroller();
   private readonly mapScroller: Scroller = new Scroller();
   private readonly alertsScroller: Scroller = new Scroller();
   private readonly profileScroller: Scroller = new Scroller();
-  /** 设备是否支持 HDS 悬浮页签 + 系统沉浸材质；不支持时回退普通 Tabs。 */
+  /** 设备是否支持 HDS 悬浮页签 + 系统沉浸材质；不支持时回退普�?Tabs�?*/
   private useFloatingTabs: boolean = false;
 
   aboutToAppear(): void {
@@ -107,7 +150,7 @@ export struct MainShell {
   }
 
   /**
-   * 取页签对应的滚动控制器。
+   * 取页签对应的滚动控制器�
    *
    * @param tab 页签
    * @returns 该页签的 Scroller
@@ -131,10 +174,38 @@ export struct MainShell {
     this.searchMode = false;
     this.query = '';
     this.refreshing = false;
-    // 登录后页签容器重新挂载，等首帧布局完成再复位滚动位置，避免内容顶到标题栏
+    // 登录后页签容器重新挂载，等首帧布局完成再复位滚动位置，避免内容顶到标题�
     setTimeout(() => {
       this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 });
     }, 500);
+  }
+
+  private onActiveTabChanged(): void {
+    this.onTabChange(this.activeTab);
+  }
+
+  private onSearchModeChanged(): void {
+    if (!this.searchMode) {
+      this.query = '';
+    }
+  }
+
+  private onHomeRequestChanged(): void {
+    this.goHome();
+  }
+
+  private goHome(): void {
+    if (this.activeTab !== MainTab.Home) {
+      this.revealDirection = 1;
+      this.revealToken += 1;
+      this.activeTab = MainTab.Home;
+      setTimeout(() => {
+        this.homeScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+      }, 120);
+    }
+    this.exitSelect();
+    this.searchMode = false;
+    this.query = '';
   }
 
   private scheme(): ColorScheme {
@@ -165,20 +236,14 @@ export struct MainShell {
     if (this.activeTab === MainTab.Profile) {
       return '我的';
     }
-    return '无人机机巢';
+    return '机巢';
   }
 
   private subtitle(): string {
-    if (this.activeTab === MainTab.Map) {
-      return '设备分布 · 实时定位';
+    if (this.activeTab === MainTab.Profile && !this.signedIn) {
+      return '未登录 · 点击登录';
     }
-    if (this.activeTab === MainTab.Alerts) {
-      return '事件订阅 · 时间线';
-    }
-    if (this.activeTab === MainTab.Profile) {
-      return this.signedIn ? '账号与设置' : '未登录 · 点击登录';
-    }
-    return 'DRONE NEST CONTROL';
+    return '';
   }
 
   private isSelected(itemId: string): boolean {
@@ -205,17 +270,31 @@ export struct MainShell {
   }
 
   /**
-   * 点击页签：立即同步选中态并复位当前页签的列表状态。
+   * 点击页签：立即同步选中态并复位当前页签的列表状态�
    *
-   * 只处理底栏点击，避免程序化切换（例如「搜索机巢」跳到首页）时把搜索态清掉。
+   * 只处理底栏点击，避免程序化切换（例如「搜索机巢」跳到首页）时把搜索态清掉�
    *
    * @param index 页签索引
    */
   private onTabBarClick(index: number): void {
     const tab: MainTab = this.tabOfIndex(index);
     if (tab === this.activeTab) {
+      // onChange 可能先于 onTabBarClick 触发；这里补一次点击动�
+      this.lastBarClickAt = Date.now();
+    AppStorage.setOrCreate('revealAnimate', true);
+    AppStorage.setOrCreate('instantCharts', false);
+    if (this.previousTab !== tab) {
+        this.revealDirection = tab > this.previousTab ? -1 : 1;
+        this.revealToken += 1;
+      }
       return;
     }
+    this.lastBarClickAt = Date.now();
+    AppStorage.setOrCreate('revealAnimate', true);
+    AppStorage.setOrCreate('instantCharts', false);
+    this.previousTab = this.activeTab;
+    this.revealDirection = tab > this.activeTab ? -1 : 1;
+    this.revealToken += 1;
     this.activeTab = tab;
     this.exitSelect();
     this.searchMode = false;
@@ -225,17 +304,25 @@ export struct MainShell {
   }
 
   /**
-   * 页签切换完成：同步选中态，保证程序化切换后标题、图标颜色一致。
+   * 页签切换完成：同步选中态，保证程序化切换后标题、图标颜色一致�
    *
    * @param index 页签索引
    */
   private onTabIndexChange(index: number): void {
-    const tab: MainTab = this.tabOfIndex(index);
-    this.activeTab = tab;
+    const reported: MainTab = this.tabOfIndex(index);
+    if (reported === this.activeTab) {
+      return;
+    }
+    const byTap: boolean = Date.now() - this.lastBarClickAt < 350;
+    this.revealDirection = reported > this.activeTab ? -1 : 1;
+    this.previousTab = this.activeTab;
+    AppStorage.setOrCreate('revealAnimate', byTap);
+    AppStorage.setOrCreate('instantCharts', !byTap);
+    this.activeTab = reported;
   }
 
   /**
-   * 索引转页签枚举。
+   * 索引转页签枚举�
    *
    * @param index 页签索引
    * @returns 页签
@@ -261,6 +348,7 @@ export struct MainShell {
     const count: string = this.selectedIds.length.toString();
     this.getUIContext().showAlertDialog({
       title: this.activeTab === MainTab.Alerts ? '删除告警' : '删除机巢',
+      systemMaterial: AppMaterial.dialog(),
       message: this.activeTab === MainTab.Alerts ?
         '确定删除选中的 ' + count + ' 条告警吗？删除后不可恢复。' :
         '确定删除选中的 ' + count + ' 个机巢吗？删除后不可恢复。',
@@ -295,6 +383,7 @@ export struct MainShell {
     this.getUIContext().showAlertDialog({
       title: this.activeTab === MainTab.Alerts ? '删除告警' : '删除机巢',
       message: this.activeTab === MainTab.Alerts ? '确定删除这条告警吗？' : '确定删除该机巢吗？删除后不可恢复。',
+      systemMaterial: AppMaterial.dialog(),
       primaryButton: {
         value: '取消',
         action: () => {
@@ -323,23 +412,19 @@ export struct MainShell {
     this.searchMode = true;
   }
 
-  /** 下拉刷新的自定义指示器。 */
+  /** 从首页告警卡片直接进入告警记录页�?*/
+  private openAlertsTab(): void {
+    this.onOpenAlertRecords(AlertScope.All);
+  }
+
+  /** 下拉刷新的自定义指示器�?*/
   @Builder
-  refreshHeader() {
-    Row({ space: 8 }) {
-      LoadingProgress()
-        .width(18)
-        .height(18)
-        .color(this.scheme().accent)
-      Text('正在同步数据…')
-        .fontSize(Dimens.FONT_SMALL)
-        .fontColor(this.scheme().textTertiary)
-    }
-    .width('100%')
-    .height(52)
-    // 刷新指示器下移到标题栏下方，避免被 HDS 标题栏遮挡
-    
-    .justifyContent(FlexAlign.Center)
+  emptyRefreshHeader() {
+    // 必须是可见组件，�?Builder 会让 Refresh 回退到系统默认刷新头，出现第二个刷新效果
+    Row()
+      .width('100%')
+      .height(52)
+      .opacity(0)
   }
 
   private linkColor(): string {
@@ -377,15 +462,38 @@ export struct MainShell {
     .height(30)
     .padding({ left: 10, right: 12 })
     .borderRadius(Dimens.RADIUS_PILL)
-    .backgroundColor(this.scheme().surfaceElevated)
-    .systemMaterial(AppMaterial.overlay())
+    .backgroundColor(this.scheme().surface)
     .border({ width: 1, color: this.scheme().border })
+    .systemMaterial(AppMaterial.overlay())
     .onClick(() => this.onOpenLink())
   }
 
   @Builder
+  livePill() {
+    Row({ space: 6 }) {
+      Row()
+        .width(7)
+        .height(7)
+        .borderRadius(4)
+        .backgroundColor(this.scheme().statusOnline)
+        .shadow({ radius: 6, color: this.scheme().statusOnline, offsetX: 0, offsetY: 0 })
+      Text('实时监测')
+        .fontSize(Dimens.FONT_CAPTION)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.scheme().textSecondary)
+        .maxLines(1)
+    }
+    .height(30)
+    .padding({ left: 10, right: 12 })
+    .borderRadius(Dimens.RADIUS_PILL)
+    .backgroundColor(this.scheme().surface)
+    .border({ width: 1, color: this.scheme().border })
+    .systemMaterial(AppMaterial.overlay())
+  }
+
+  @Builder
   moreButton() {
-    // 用容器直接承载 bindMenu：按钮自身不接 onClick，否则点击会被按钮吃掉、菜单不弹
+    // 用容器直接承�?bindMenu：按钮自身不�?onClick，否则点击会被按钮吃掉、菜单不�
     Column({ space: 5 }) {
       Row({ space: 5 }) {
         this.menuDot()
@@ -400,15 +508,14 @@ export struct MainShell {
     .height(Dimens.HEADER_ACTION_SIZE)
     .justifyContent(FlexAlign.Center)
     .borderRadius(Dimens.HEADER_ACTION_SIZE / 2)
-    .backgroundColor(this.scheme().surfaceElevated)
-    .systemMaterial(AppMaterial.overlay())
+    .backgroundColor(this.scheme().surface)
     .border({ width: 1, color: this.scheme().border })
     .shadow({ radius: 12, color: this.scheme().shadow, offsetX: 0, offsetY: 4 })
+    .systemMaterial(AppMaterial.overlay())
     .bindMenu(this.moreMenu, {
       placement: Placement.BottomRight,
       enableArrow: false,
-      offset: { x: 0, y: 6 },
-      systemMaterial: AppMaterial.overlay()
+      offset: { x: 0, y: 6 }
     })
   }
   @Builder
@@ -422,6 +529,7 @@ export struct MainShell {
           .borderRadius(Dimens.RADIUS_PILL)
           .backgroundColor(this.scheme().surface)
           .border({ width: 1, color: this.scheme().border })
+          .systemMaterial(AppMaterial.overlay())
           .onClick(() => this.exitSelect())
         AppIconButton({
           symbol: $r('sys.symbol.trash'),
@@ -435,20 +543,25 @@ export struct MainShell {
       Row({ space: 8 }) {
         this.mqttPill()
         AppIconButton({
-          symbol: $r('sys.symbol.qrcode'),
+          symbol: $r('sys.symbol.barcode_viewfinder'),
           buttonSize: Dimens.HEADER_ACTION_SIZE,
           iconSize: Dimens.FONT_TITLE,
+          opaque: true,
           onTap: () => this.onScan()
         })
         this.moreButton()
       }
     } else if (this.signedIn && this.activeTab === MainTab.Alerts) {
-      this.moreButton()
+      Row({ space: 8 }) {
+        this.livePill()
+        this.moreButton()
+      }
     } else if (this.activeTab === MainTab.Map) {
       AppIconButton({
         symbol: $r('sys.symbol.arrow_clockwise'),
         buttonSize: Dimens.HEADER_ACTION_SIZE,
         iconSize: Dimens.FONT_TITLE,
+        opaque: true,
         onTap: () => this.onRefresh()
       })
     }
@@ -511,11 +624,6 @@ export struct MainShell {
         .fontSize(15)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.scheme().textPrimary)
-      Text('设备监控、告警提醒与远程控制需要登录后使用')
-        .fontSize(Dimens.FONT_SMALL)
-        .fontColor(this.scheme().textTertiary)
-        .textAlign(TextAlign.Center)
-        .lineHeight(18)
 
       Column() {
         AppButton({
@@ -533,7 +641,7 @@ export struct MainShell {
     .padding({ left: Dimens.PAGE_HORIZONTAL, right: Dimens.PAGE_HORIZONTAL, bottom: 80 })
   }
 
-  /** 「更多」按钮上的一个圆点（四点呈 2×2 排布，与系统更多图标一致）。 */
+  /** 「更多」按钮上的一个圆点（四点�?2×2 排布，与系统更多图标一致）�?*/
   @Builder
   menuDot() {
     Row()
@@ -543,37 +651,33 @@ export struct MainShell {
       .backgroundColor(this.scheme().textSecondary)
   }
 
-  /** 右上角「更多」：系统样式下拉菜单，菜单项随当前页签变化。 */
+  /** 右上角「更多」：系统样式下拉菜单，菜单项随当前页签变化�?*/
   @Builder
   moreMenu() {
     Menu() {
       if (this.activeTab === MainTab.Alerts) {
         MenuItem({ content: '全部标记已读' })
           .onClick(() => this.markAllRead())
-        if (this.canConfigure()) {
-          MenuItem({ content: '多选删除' })
-            .onClick(() => this.enterSelectMode())
-        }
-      } else {
-        if (this.canConfigure()) {
-          MenuItem({ content: '添加机巢' })
-            .onClick(() => this.onAddNest())
-        }
-        MenuItem({ content: '搜索机巢' })
-          .onClick(() => this.openSearch())
-        if (this.canConfigure()) {
-          MenuItem({ content: '多选删除' })
-            .onClick(() => this.enterSelectMode())
-        }
+        MenuItem({ content: '告警记录' })
+          .onClick(() => this.onOpenAlertRecords(AlertScope.All))
+      } else if (this.activeTab === MainTab.Home) {
+        // 首页只保留巡检与刷新；添加 / 搜索 / 多选删除不再从首页更多菜单进入
+        MenuItem({ content: '一键自检' })
+          .onClick(() => this.onSelfCheck())
+        MenuItem({ content: '刷新状态' })
+          .onClick(() => this.onRefresh())
       }
     }
+    .backgroundColor(this.scheme().surfaceElevated)
+    .fontColor(this.scheme().textPrimary)
+    .systemMaterial(AppMaterial.panel())
   }
 
   /**
-   * 单个页签：图标 + 选中态文字 + 告警角标。
+   * 单个页签：图�?+ 选中态文�?+ 告警角标�
    *
    * 只画内容，不画底栏底色与模糊；底栏材质由 HdsTabs 的系统沉浸光感材质负责，
-   * 降级 Tabs 时由普通 TabBar 自己处理。
+   * 降级 Tabs 时由普�?TabBar 自己处理�
    *
    * @param tab 页签
    * @param label 文案
@@ -614,56 +718,81 @@ export struct MainShell {
       .height(40)
       .padding({ left: 10, right: 10 })
       .borderRadius(20)
-      .backgroundColor(this.activeTab === tab ? this.scheme().accentSoft : Color.Transparent)
+      .backgroundColor(this.activeTab === tab ? this.scheme().tabSelected : Color.Transparent)
     }
     .width('100%')
     .justifyContent(FlexAlign.Center)
   }
 
   /**
-   * 单个页签内容：下拉刷新 + 滚动视口。
+   * 单个页签内容：下拉刷�?+ 滚动视口�
    *
    * 滚动视口覆盖整个页签高度（含悬浮底栏所在区域），底部留白放在内容末尾，
-   * 让最后一项能完整滚到悬浮底栏上方。
+   * 让最后一项能完整滚到悬浮底栏上方�
    *
    * @param tab 页签
    */
   @Builder
   tabPage(tab: MainTab) {
-    Refresh({ refreshing: $$this.refreshing, builder: this.refreshHeader }) {
-      Scroll(this.scrollerOf(tab)) {
-        Column() {
-          this.tabBody(tab)
+    Stack({ alignContent: Alignment.Top }) {
+      Refresh({ refreshing: $$this.refreshing, builder: this.emptyRefreshHeader }) {
+        Scroll(this.scrollerOf(tab)) {
+          Column() {
+            this.tabBody(tab)
+          }
+          .width('100%')
+          .padding({
+            left: Dimens.PAGE_HORIZONTAL,
+            right: Dimens.PAGE_HORIZONTAL,
+            // 首屏留白放在滚动内容里，让内容滚到标题栏下方，保�?HDS 渐变模糊
+            top: this.headerSpace + Dimens.HEADER_CONTENT_GAP,
+            // 沉浸滚动：内容从底栏与手势区背后经过，末尾留出底栏高�
+            bottom: Dimens.CONTENT_BOTTOM_SPACE + this.bottomInset
+          })
         }
         .width('100%')
-        .padding({
-          left: Dimens.PAGE_HORIZONTAL,
-          right: Dimens.PAGE_HORIZONTAL,
-          // 首屏留白放在滚动内容里，随内容滚走；标题栏保持固定并叠在内容之上
-          top: this.headerSpace,
-          // 沉浸滚动：内容从底栏与手势区背后经过，末尾留出底栏高度
-          bottom: Dimens.CONTENT_BOTTOM_SPACE + this.bottomInset
-        })
+        .height('100%')
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .friction(Dimens.SCROLL_FRICTION)
+        .flingSpeedLimit(Dimens.FLING_SPEED_LIMIT)
+        .align(Alignment.Top)
       }
       .width('100%')
       .height('100%')
-      .scrollBar(BarState.Off)
-      .edgeEffect(EdgeEffect.Spring)
-      .align(Alignment.Top)
+      .onRefreshing(() => {
+        this.refreshing = true;
+        this.onRefresh();
+        // 数据是本地同步的，保留一小段指示器时间让「正在刷新」可被感�
+        setTimeout(() => {
+          this.refreshing = false;
+        }, 1400);
+      })
+
+      // 原生刷新头在标题栏下方会�?HDS 标题栏遮挡，这里用悬浮指示器显示刷新状�
+      if (this.refreshing) {
+        Row({ space: 8 }) {
+          LoadingProgress()
+            .width(18)
+            .height(18)
+            .color(this.scheme().accent)
+          Text('正在同步数据…')
+            .fontSize(Dimens.FONT_SMALL)
+            .fontColor(this.scheme().textTertiary)
+        }
+        .width('100%')
+        .height(44)
+        .justifyContent(FlexAlign.Center)
+        .position({ x: 0, y: this.headerSpace + Dimens.HEADER_CONTENT_GAP })
+        .zIndex(20)
+        .hitTestBehavior(HitTestMode.None)
+      }
     }
     .width('100%')
     .height('100%')
-    .onRefreshing(() => {
-      this.refreshing = true;
-      this.onRefresh();
-      // 数据是本地同步的，保留一小段指示器时间让「正在刷新」可被感知
-      setTimeout(() => {
-        this.refreshing = false;
-      }, 700);
-    })
   }
 
-  /** 四个页签，HdsTabs 与降级 Tabs 共用同一份页签与内容定义。 */
+  /** 四个页签，HdsTabs 与降�?Tabs 共用同一份页签与内容定义�?*/
   @Builder
   tabPages() {
     TabContent() {
@@ -688,12 +817,10 @@ export struct MainShell {
   }
 
   /**
-   * HDS 悬浮底栏。
+   * HDS 悬浮底栏�
    *
-   * 开启 barOverlap 让底栏叠在内容上；barFloatingStyle 只配置底部间距与系统沉浸光感材质，
-   * 不再设置 barBackgroundColor / barBackgroundBlurStyle / barBackgroundStyle，
-   * 避免自绘底色或模糊盖住系统材质。
-   */
+   * 开�?barOverlap 让底栏叠在内容上；barFloatingStyle 只配置底部间距与系统沉浸光感材质�
+   * 不再设置 barBackgroundColor / barBackgroundBlurStyle / barBackgroundStyle�?   * 避免自绘底色或模糊盖住系统材质�?   */
   @Builder
   floatingTabs() {
     HdsTabs({ index: this.activeTab, barPosition: BarPosition.End }) {
@@ -701,7 +828,8 @@ export struct MainShell {
     }
     .vertical(false)
     .barOverlap(true)
-    .scrollable(false)
+    .scrollable(true)
+    .animationDuration(260)
     .barFloatingStyle({
       barBottomMargin: Dimens.DOCK_BOTTOM_MARGIN + this.bottomInset,
       systemMaterialEffect: {
@@ -716,9 +844,9 @@ export struct MainShell {
   }
 
   /**
-   * 普通 Tabs 降级。
+   * 普�?Tabs 降级�
    *
-   * 设备不支持 HDS 悬浮页签或系统沉浸材质时使用，页签、图标、选中态与路由行为保持一致。
+   * 设备不支�?HDS 悬浮页签或系统沉浸材质时使用，页签、图标、选中态与路由行为保持一致�
    */
   @Builder
   fallbackTabs() {
@@ -727,6 +855,8 @@ export struct MainShell {
     }
     .vertical(false)
     .barOverlap(true)
+    .scrollable(true)
+    .animationDuration(260)
     .barBackgroundColor(this.scheme().barBackground)
     .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK)
     .width('100%')
@@ -735,7 +865,7 @@ export struct MainShell {
     .onTabBarClick((index: number) => this.onTabBarClick(index))
   }
 
-  /** 页面主体：未登录时的锁定态，或带悬浮底栏的页签容器。 */
+  /** 页面主体：未登录时的锁定态，或带悬浮底栏的页签容器�?*/
   @Builder
   body() {
     if (!this.signedIn) {
@@ -758,6 +888,10 @@ export struct MainShell {
         searchMode: this.searchMode,
         query: this.query,
         canManage: this.canConfigure(),
+        lastSyncAt: this.lastSyncAt,
+        active: this.activeTab === MainTab.Home,
+        revealToken: this.revealToken,
+        revealDirection: this.revealDirection,
         onQueryChange: (value: string) => this.query = value,
         onCloseSearch: () => {
           this.searchMode = false;
@@ -767,39 +901,49 @@ export struct MainShell {
         onOpen: (nestId: string) => this.onOpenDetail(nestId),
         onToggleSelect: (nestId: string) => this.toggleSelect(nestId),
         onLongPress: (nestId: string) => this.confirmDeleteOne(nestId),
-        onSelfCheck: () => this.onSelfCheck(),
-        onRefresh: () => this.onRefresh(),
-        onViewAll: () => {
-          this.homeScroller.scrollEdge(Edge.Bottom);
-        }
+        onOpenAlerts: () => this.openAlertsTab(),
+        onOpenLogs: () => this.onOpenLogs(),
+        onOpenTrend: () => this.onOpenEnvTrend(),
+        onOpenNotice: () => this.onOpenNotice(),
+        onOpenStatFilter: (filter: HomeFilter) => this.onOpenNestList(filter)
       })
     } else if (tab === MainTab.Map) {
       MapTab({
         nests: this.nests,
+        favoriteIds: this.favoriteIds,
+        active: this.activeTab === MainTab.Map,
+        revealToken: this.revealToken,
+        revealDirection: this.revealDirection,
         onOpenDetail: (nestId: string) => this.onOpenDetail(nestId),
-        onToast: (message: string) => this.onToast(message)
+        onToast: (message: string) => this.onToast(message),
+        onOpenNestList: () => this.onOpenNestList(HomeFilter.All),
+        onAddFavorite: () => this.onOpenFavoriteList()
       })
     } else if (tab === MainTab.Alerts) {
-      AlertsTab({
-        alerts: this.alerts,
-        nests: this.nests,
-        selectMode: this.selectMode,
-        selectedIds: this.selectedIds,
-        onToggleSelect: (alertId: string) => this.toggleSelect(alertId),
-        onLongPress: (alertId: string) => this.confirmDeleteOne(alertId),
-        onRead: (alertId: string) => this.onReadAlert(alertId),
-        onResolve: (alertId: string) => this.onResolveAlert(alertId)
-      })
+      // 用版本号作为 key，告警变化时强制重建概览页，避免 HDS 缓存导致四张统计卡不刷新
+      ForEach([this.alertRevision], (revision: number) => {
+        AlertsTab({
+          active: this.activeTab === MainTab.Alerts,
+          revealToken: this.revealToken,
+          revealDirection: this.revealDirection,
+          onOpenRecords: (scope: AlertScope) => this.onOpenAlertRecords(scope),
+          onOpenTimeline: () => this.onOpenTimeline()
+        })
+      }, (revision: number) => revision.toString())
     } else {
       ProfileTab({
         username: this.username,
         displayName: this.displayName,
+        avatarUri: this.avatarUri,
         role: this.role,
         nests: this.nests,
         alerts: this.alerts,
         notificationsEnabled: this.notificationsEnabled,
         followSystemTheme: this.followSystemTheme,
         signedIn: this.signedIn,
+        active: this.activeTab === MainTab.Profile,
+        revealToken: this.revealToken,
+        revealDirection: this.revealDirection,
         onSignIn: () => this.onSignIn(),
         onOpenLogs: () => this.onOpenLogs(),
         onOpenUsers: () => this.onOpenUsers(),
@@ -809,8 +953,12 @@ export struct MainShell {
         onFollowSystemChange: (enabled: boolean) => this.onFollowSystemChange(enabled),
         onAbout: () => this.onAbout(),
         onToast: (message: string) => this.onToast(message),
+        onOpenAlertSettings: () => this.onOpenAlertSettings(),
+        onOpenProfileEdit: () => this.onOpenProfileEdit(),
+        onOpenAccountSecurity: () => this.onOpenAccountSecurity(),
         linkText: this.linkText,
-        onOpenLink: () => this.onOpenLink()
+        onOpenLink: () => this.onOpenLink(),
+        onEditNestData: () => this.onEditNestData()
       })
     }
   }
@@ -848,14 +996,12 @@ export struct MainShell {
           action: () => this.markAllRead()
         }
       });
-      if (this.canConfigure()) {
-        items.push({
-          content: {
-            icon: $r('sys.symbol.trash'),
-            action: () => this.enterSelectMode()
-          }
-        });
-      }
+      items.push({
+        content: {
+          icon: $r('sys.symbol.list_bullet'),
+          action: () => this.onOpenAlertRecords(AlertScope.All)
+        }
+      });
       return items;
     }
     if (this.canConfigure()) {
@@ -897,7 +1043,7 @@ export struct MainShell {
   build() {
     PageScaffold({
       scrollable: false,
-      // 页签内容自行延伸到手势区背后，底部留白由每个 Scroll 的内容末尾处理
+      // 页签内容自行延伸到手势区背后，底部留白由每个 Scroll 的内容末尾处�
       reserveBottom: false,
       headerSpaceKey: 'pageHeaderSpace',
       pageScrollers: [this.homeScroller, this.mapScroller, this.alertsScroller, this.profileScroller],
@@ -909,3 +1055,4 @@ export struct MainShell {
     })
   }
 }
+

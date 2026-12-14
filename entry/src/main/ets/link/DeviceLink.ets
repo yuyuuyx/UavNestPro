@@ -73,6 +73,8 @@ export class TelemetrySnapshot {
   timestamp: number = 0;
   /** 实际上报的设备 ID（从主题解析），用于自动发现设备。 */
   deviceId: string = '';
+  /** 设备自身编码（code / device_code / serial_number），用于同步 01 的设备编码。 */
+  deviceCode: string = '';
 }
 
 /** 设备上报告警事件。 */
@@ -117,6 +119,10 @@ export class DeviceLink {
 
   /** 连接状态变化。 */
   onState: (state: MqttState, detail: string) => void = () => {
+  };
+
+  /** MQTT 实时收发日志：direction 为「接收」或「发送」。 */
+  onTraffic: (direction: string, topic: string, payload: string) => void = () => {
   };
 
   constructor() {
@@ -214,6 +220,7 @@ export class DeviceLink {
     const requestId: string = 'CMD-' + Date.now().toString().slice(-6);
     const payload: string = '{"cmd":"' + command + '","data":"' + params + '","id":"' + requestId + '"}';
     this.client.publish(this.topic('cmd'), payload, 1);
+    this.onTraffic('发送', this.topic('cmd'), payload);
     return requestId;
   }
 
@@ -229,6 +236,7 @@ export class DeviceLink {
     }
     const requestId: string = 'CFG-' + Date.now().toString().slice(-6);
     this.client.publish(this.topic('auto/config'), payload, 1);
+    this.onTraffic('发送', this.topic('auto/config'), payload);
     return requestId;
   }
 
@@ -250,7 +258,11 @@ export class DeviceLink {
       '"water_leak":false,"tilt":21.5,' +
       '"lid_open":false,"human":false,"charge_status":"charging","mode":"auto"' +
       '}';
-    return this.client.publish(this.topic('properties/report'), payload, 0);
+    const sent: boolean = this.client.publish(this.topic('properties/report'), payload, 0);
+    if (sent) {
+      this.onTraffic('发送', this.topic('properties/report'), payload);
+    }
+    return sent;
   }
 
   /* ---------------- 内部实现 ---------------- */
@@ -290,6 +302,7 @@ export class DeviceLink {
   }
 
   private handleMessage(topic: string, payload: string): void {
+    this.onTraffic('接收', topic, payload);
     if (topic.endsWith('properties/report')) {
       const snapshot: TelemetrySnapshot | null = DeviceLink.parseTelemetry(payload);
       if (snapshot !== null) {
@@ -345,6 +358,8 @@ export class DeviceLink {
       snapshot.lidOpen = DeviceLink.pickSwitch(raw, ['lid_open', 'lid', 'cover']);
       const mode: string = DeviceLink.pickText(raw, ['mode', 'work_mode']);
       snapshot.mode = mode.length > 0 ? mode.toLowerCase() : '';
+      snapshot.deviceCode = DeviceLink.pickText(raw,
+        ['code', 'device_code', 'deviceCode', 'serial', 'serial_number', 'device_sn']);
       const ts: number = DeviceLink.pickNumber(raw, ['timestamp', 'ts', 'time']);
       snapshot.timestamp = DeviceLink.normalizeTime(ts);
       return snapshot;

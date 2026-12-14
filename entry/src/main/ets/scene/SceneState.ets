@@ -62,6 +62,15 @@ export class NestSceneState {
   /** 当前阶段。 */
   phase: ScenePhase = ScenePhase.Idle;
 
+  /**
+   * 是否已经执行过本地指令。
+   *
+   * 本地指令（开舱 / 关舱 / 起飞 / 降落）之后，遥测里的旧舱盖状态不再反向
+   * 驱动模型自动关舱，避免降落刚落地就被下一次数据同步合盖；关舱必须由
+   * 用户单独下发「关舱」指令。
+   */
+  private locallyControlled: boolean = false;
+
   /** 状态文案，供 HUD 显示。 */
   statusText: string = '舱盖已关闭 · 无人机待机';
 
@@ -70,6 +79,12 @@ export class NestSceneState {
 
   /** 是否处于充电状态（由页面数据同步）。 */
   charging: boolean = false;
+
+  /** 机巢是否离线：离线时状态灯熄灭。 */
+  offline: boolean = false;
+
+  /** 机巢当前是否处于告警状态：告警时状态灯红色。 */
+  alert: boolean = false;
 
   /** 急停报警：冻结动作、状态灯转红色闪烁，直到下一条指令。 */
   alarm: boolean = false;
@@ -147,6 +162,7 @@ export class NestSceneState {
   /** 开舱：滑盖打开并把升降台升到舱口。 */
   requestOpen(): void {
     this.clearAlarm();
+    this.locallyControlled = true;
     this.phase = ScenePhase.Idle;
     this.hatchTarget = 1;
     this.platformTarget = 1;
@@ -155,6 +171,7 @@ export class NestSceneState {
   /** 关舱：收回升降台再合盖。飞机在空中时只收舱，飞机保持原地悬停。 */
   requestClose(): void {
     this.clearAlarm();
+    this.locallyControlled = true;
     this.phase = ScenePhase.Closing;
     if (this.altitude < 0.05) {
       // 停在台面上：跟着升降台一起落回舱内
@@ -166,19 +183,20 @@ export class NestSceneState {
   /** 起飞：开盖、升台，平台就位后爬升到巡航高度。 */
   requestTakeoff(): void {
     this.clearAlarm();
+    this.locallyControlled = true;
     this.phase = ScenePhase.TakingOff;
     this.hatchTarget = 1;
     this.platformTarget = 1;
   }
 
-  /** 降落：飞机在空中就先开盖升台再下降；已经停在台面上则直接收舱。 */
+  /** 降落：飞机在空中就先开盖升台再下降；已经落地时不做任何动作，避免误触关舱。 */
   requestLand(): void {
     this.clearAlarm();
     if (this.altitude < 0.03) {
-      this.phase = ScenePhase.Closing;
-      this.platformTarget = 0;
+      this.phase = ScenePhase.Idle;
       return;
     }
+    this.locallyControlled = true;
     this.phase = ScenePhase.Landing;
     this.hatchTarget = 1;
     this.platformTarget = 1;
@@ -209,7 +227,11 @@ export class NestSceneState {
    * @returns #RRGGBB
    */
   signalHex(): string {
-    if (this.alarm) {
+    if (this.offline) {
+      // 离线灯熄灭：用接近机身的深灰，不再发绿光
+      return '#2A2E35';
+    }
+    if (this.alarm || this.alert) {
       return '#EF4444';
     }
     if (this.charging) {
@@ -219,6 +241,17 @@ export class NestSceneState {
       return '#2563EB';
     }
     return '#16A34A';
+  }
+
+  /**
+   * 同步链路与告警状态，只影响状态灯颜色，不打断起飞 / 降落动画。
+   *
+   * @param offline 机巢是否离线
+   * @param alert 机巢是否告警
+   */
+  setLinkState(offline: boolean, alert: boolean): void {
+    this.offline = offline;
+    this.alert = alert;
   }
 
   /**
@@ -242,6 +275,10 @@ export class NestSceneState {
       // 开盖即升起升降台，把无人机托到舱口，符合现场「开舱待起飞」的姿态
       this.hatchTarget = 1;
       this.platformTarget = 1;
+      return;
+    }
+    if (this.locallyControlled) {
+      // 本地指令之后不根据迟到的舱盖遥测自动合盖，等用户单独点「关舱」
       return;
     }
     if (this.altitude > 0.03) {
@@ -294,8 +331,8 @@ export class NestSceneState {
       if (this.platform > 0.94) {
         this.altitudeTarget = 0;
         if (this.altitude < 0.02) {
-          this.platformTarget = 0;
-          this.phase = ScenePhase.Retracting;
+          // 落地后保持开盖、升台姿态，由用户单独点「关舱」再收舱合盖
+          this.phase = ScenePhase.Idle;
         }
       }
       return;

@@ -19,6 +19,12 @@ export class Dimens {
 
   static readonly GAP_XS: number = 4;
   static readonly GAP_SM: number = 8;
+  /** 页面标题栏与首屏内容之间的统一间距。 */
+  static readonly HEADER_CONTENT_GAP: number = 20;
+  /** 滚动阻尼：数值越大，松手后减速越快。 */
+  static readonly SCROLL_FRICTION: number = 0.82;
+  /** 最大抛掷速度，保留长距离惯性又不至于滑得太远。 */
+  static readonly FLING_SPEED_LIMIT: number = 8000;
   static readonly GAP_MD: number = 12;
   static readonly GAP_LG: number = 16;
   static readonly GAP_XL: number = 20;
@@ -57,6 +63,4 @@ export class Dimens {
   static readonly HOME_SECTION_GAP: number = 16;
   /** 首页统计卡高度。 */
   static readonly HOME_STAT_HEIGHT: number = 104;
-  /** 重点机巢 3D 预览高度。 */
-  static readonly HOME_FEATURED_MEDIA: number = 150;
 }

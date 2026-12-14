@@ -1,12 +1,12 @@
-﻿import { BusinessError, emitter } from '@kit.BasicServicesKit';
+import { BusinessError, emitter } from '@kit.BasicServicesKit';
 import { scanBarcode } from '@kit.ScanKit';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import { KeyboardAvoidMode } from '@kit.ArkUI';
+import { ColorMetrics, KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { AuthResult } from '../model/Auth';
 import { AlertRecord } from '../model/Alert';
-import { AuditLog } from '../model/AuditLog';
+import { AuditLog, LogKind } from '../model/AuditLog';
 import { NestCommand } from '../model/Command';
-import { Nest, WorkMode } from '../model/Nest';
+import { LocalNestEdit, Nest, WorkMode } from '../model/Nest';
 import { Account, Permission, Session, UserRole } from '../model/User';
 import { AppConstants } from '../common/AppConstants';
 import { AppMaterial } from '../common/AppMaterial';
@@ -14,6 +14,7 @@ import { alertTypeText } from '../common/Formatters';
 import { Logger } from '../common/Logger';
 import { WindowChrome } from '../common/WindowChrome';
 import { AppRepository } from '../data/AppRepository';
+import { mediaquery } from '@kit.ArkUI';
 import { ColorScheme, schemeOf, ThemeMode, themeModeOf } from '../theme/AppTheme';
 import { AppToast } from '../components/AppToast';
 import { MainShell } from '../views/shell/MainShell';
@@ -22,9 +23,22 @@ import { AddNestSheet } from '../views/dialogs/AddNestSheet';
 import { EditAccountDialog } from '../views/dialogs/EditAccountDialog';
 import { NestDetailPage } from '../views/detail/NestDetailPage';
 import { SensorDetailPage } from '../views/detail/SensorDetailPage';
+import { EnvTrendPage } from '../views/home/EnvTrendPage';
+import { NoticePage } from '../views/home/NoticePage';
+import { NestListPage } from '../views/home/NestListPage';
+import { EditNestDataPage } from '../views/profile/EditNestDataPage';
+import { AlertSettingsPage } from '../views/profile/AlertSettingsPage';
+import { ProfileEditPage } from '../views/profile/ProfileEditPage';
+import { AccountSecurityPage } from '../views/profile/AccountSecurityPage';
+import { SelfCheckDialog } from '../views/diagnostics/SelfCheckDialog';
+import { AlertRecordsPage } from '../views/alerts/AlertRecordsPage';
+import { AlertTimelinePage } from '../views/alerts/AlertTimelinePage';
+import { AlertScope } from '../viewmodel/AlertStats';
+import { HomeFilter } from '../viewmodel/NestFilter';
 import { LinkSettingsPage } from '../views/link/LinkSettingsPage';
 import { DeviceEvent, DeviceLink, LinkConfig, TelemetrySnapshot } from '../link/DeviceLink';
 import { MqttState } from '../link/MqttClient';
+import { MqttLogEntry } from '../link/MqttLog';
 import { LogsPage } from '../views/logs/LogsPage';
 import { UsersPage } from '../views/users/UsersPage';
 
@@ -37,24 +51,64 @@ import { UsersPage } from '../views/users/UsersPage';
 @Component
 struct Index {
   @StorageLink('themeMode') themeMode: string = ThemeMode.Light;
+  @StorageLink('alertRevision') alertRevision: number = 0;
+  /** 机巢数据版本号：每轮快照递增，列表卡片据此就地刷新，不重建卡片。 */
+  @StorageLink('dataRevision') dataRevision: number = 0;
 
   @State private signedIn: boolean = false;
   @State private username: string = '';
   @State private displayName: string = '';
-  @State private role: UserRole = UserRole.User;
+  @State private avatarUri: string = '';
+  @State private role: UserRole = UserRole.Visitor;
   @State private nests: Nest[] = [];
   @State private alerts: AlertRecord[] = [];
   @State private logs: AuditLog[] = [];
+  /** MQTT 实时日志，仅保留当前会话最近 50 条。 */
+  @State private mqttLogs: MqttLogEntry[] = [];
   @State private accounts: Account[] = [];
   @State private notificationsEnabled: boolean = true;
   @State private followSystemTheme: boolean = true;
+  /** 返回时请求主界面回到首页。 */
+  @State private homeRequest: number = 0;
+  /** 主界面当前页签，0 = 首页。 */
+  @State private currentTab: number = 0;
+  @StorageLink('mainSearchMode') private searchMode: boolean = false;
+  @StorageLink('searchFieldFocused') private searchFocused: boolean = false;
+  @StorageLink('subSearchOpen') private subSearchOpen: boolean = false;
+  @StorageLink('subSearchCloseTick') private subSearchCloseTick: number = 0;
+  @State private exitDialogOpen: boolean = false;
 
   @State @Watch('onOverlayVisibilityChanged') private loginVisible: boolean = false;
+  @State private wide: boolean = false;
+  private wideListener: mediaquery.MediaQueryListener = mediaquery.matchMediaSync('(min-width: 600vp)');
   @State @Watch('onOverlayVisibilityChanged') private addNestVisible: boolean = false;
   @State private detailNestId: string = '';
   @State private logsVisible: boolean = false;
   @State private usersVisible: boolean = false;
   @State @Watch('onOverlayVisibilityChanged') private editAccountId: string = '';
+  /** 环境趋势页是否打开。 */
+  @State private envTrendVisible: boolean = false;
+  /** 「了解更多」警方提示海报是否打开。 */
+  @State @Watch('onOverlayVisibilityChanged') private noticeVisible: boolean = false;
+  /** 按状态筛选的设备列表页是否打开。 */
+  @State private nestListVisible: boolean = false;
+  @State private nestListFilter: HomeFilter = HomeFilter.All;
+  /** 设备列表是否处于「添加常用机巢」模式：点击即切换常用。 */
+  @State private nestListPickMode: boolean = false;
+  /** 本地机巢数据编辑页是否打开。 */
+  @State private editDataVisible: boolean = false;
+  /** 一键自检进度窗口是否打开。 */
+  @State private selfCheckVisible: boolean = false;
+  /** 独立告警记录页是否打开。 */
+  @State private alertRecordsVisible: boolean = false;
+  @State private timelineVisible: boolean = false;
+  @State private alertSettingsVisible: boolean = false;
+  @State private profileEditVisible: boolean = false;
+  @State private accountSecurityVisible: boolean = false;
+  /** 告警记录页进入时使用的筛选范围。 */
+  @State private alertScope: AlertScope = AlertScope.All;
+  /** 地图页常用机巢。 */
+  @State private favoriteIds: string[] = [];
   @State private commandResult: string = '';
   @State private commandResultIsError: boolean = false;
   /** 已受理并下发的指令令牌（指令 + 时间戳），供三维视图同步动画。 */
@@ -63,6 +117,8 @@ struct Index {
   /** 设备接入状态与配置。 */
   @State private linkText: string = 'MQTT 未连接';
   @State private linkError: string = '';
+  /** 最近一次数据同步时间，用于首页运行动态。 */
+  @State private lastSyncAt: number = 0;
   @State private linkConfig: LinkConfig = new LinkConfig();
   @State private linkVisible: boolean = false;
   @State private sensorsVisible: boolean = false;
@@ -80,9 +136,13 @@ struct Index {
   private loginTimer: number = -1;
   /** 遥测刷新节流，避免每 3 秒多次重建快照。 */
   private lastTelemetrySync: number = 0;
+  /** MQTT 链路是否已连接：01 只有连接时才在线并接收数据。 */
+  private linkConnected: boolean = false;
 
   aboutToAppear(): void {
     this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+    this.wide = this.wideListener.matches;
+    this.wideListener.on('change', this.onWideChange);
     this.themeMode = this.repository.getThemeMode();
     this.notificationsEnabled = this.repository.isNotificationEnabled();
     this.followSystemTheme = !this.repository.isThemeManuallySet();
@@ -97,6 +157,7 @@ struct Index {
 
   aboutToDisappear(): void {
     emitter.off(AppConstants.EVENT_SYSTEM_THEME_CHANGED);
+    this.wideListener.off('change', this.onWideChange);
     if (this.toastTimer !== -1) {
       clearTimeout(this.toastTimer);
       this.toastTimer = -1;
@@ -116,6 +177,28 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.searchFocused) {
+      this.getUIContext().getFocusController().clearFocus();
+      this.searchFocused = false;
+      return true;
+    }
+    if (this.searchMode) {
+      this.searchMode = false;
+      return true;
+    }
+    if (this.subSearchOpen) {
+      this.subSearchCloseTick += 1;
+      return true;
+    }
+    if (this.selfCheckVisible) {
+      this.selfCheckVisible = false;
+      this.requestHome();
+      return true;
+    }
+    if (this.editDataVisible) {
+      this.editDataVisible = false;
+      return true;
+    }
     if (this.linkVisible) {
       this.linkVisible = false;
       return true;
@@ -124,12 +207,24 @@ struct Index {
       this.sensorsVisible = false;
       return true;
     }
+    if (this.envTrendVisible) {
+      this.envTrendVisible = false;
+      this.requestHome();
+      return true;
+    }
+    if (this.noticeVisible) {
+      this.noticeVisible = false;
+      this.requestHome();
+      return true;
+    }
     if (this.loginVisible) {
       this.hideLogin();
+      this.requestHome();
       return true;
     }
     if (this.addNestVisible) {
       this.addNestVisible = false;
+      this.requestHome();
       return true;
     }
     if (this.editAccountId.length > 0) {
@@ -140,6 +235,33 @@ struct Index {
       this.closeDetail();
       return true;
     }
+    if (this.alertRecordsVisible) {
+      this.alertRecordsVisible = false;
+      this.requestHome();
+      return true;
+    }
+    if (this.timelineVisible) {
+      this.timelineVisible = false;
+      this.requestHome();
+      return true;
+    }
+    if (this.alertSettingsVisible) {
+      this.alertSettingsVisible = false;
+      return true;
+    }
+    if (this.profileEditVisible) {
+      this.profileEditVisible = false;
+      return true;
+    }
+    if (this.accountSecurityVisible) {
+      this.accountSecurityVisible = false;
+      return true;
+    }
+    if (this.nestListVisible) {
+      this.nestListVisible = false;
+      this.requestHome();
+      return true;
+    }
     if (this.logsVisible) {
       this.logsVisible = false;
       return true;
@@ -148,7 +270,42 @@ struct Index {
       this.usersVisible = false;
       return true;
     }
-    return false;
+    if (this.currentTab !== 0) {
+      this.requestHome();
+      return true;
+    }
+    this.confirmExit();
+    return true;
+  }
+
+  private requestHome(): void {
+    this.homeRequest += 1;
+  }
+
+  /** 首页返回二次确认，确认后退出应用。 */
+  private confirmExit(): void {
+    this.exitDialogOpen = true;
+    this.getUIContext().showAlertDialog({
+      title: '退出应用',
+      message: '确定要退出机巢吗？',
+      systemMaterial: AppMaterial.dialog(),
+      autoCancel: false,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+          this.exitDialogOpen = false;
+        }
+      },
+      secondaryButton: {
+        value: '退出',
+        fontColor: this.scheme().danger,
+        action: () => {
+          this.exitDialogOpen = false;
+          const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+          context.terminateSelf();
+        }
+      }
+    });
   }
 
   private scheme(): ColorScheme {
@@ -162,8 +319,13 @@ struct Index {
    *
    * 登录、添加机巢、账号编辑都会压暗页面，此时系统栏前景切浅色，保证时间与电量可读。
    */
+  private onWideChange = (result: mediaquery.MediaQueryResult): void => {
+    this.wide = result.matches;
+  };
+
   private onOverlayVisibilityChanged(): void {
-    const dimmed: boolean = this.loginVisible || this.addNestVisible || this.editAccountId.length > 0;
+    const dimmed: boolean = this.loginVisible || this.addNestVisible || this.editAccountId.length > 0 ||
+      this.noticeVisible;
     WindowChrome.getInstance().setDimmed(dimmed);
   }
 
@@ -176,9 +338,14 @@ struct Index {
 
   private syncData(): void {
     this.nests = this.repository.listNests();
+    // 机巢快照已更新：递增版本号，列表卡片就地刷新读数，不重建整张卡片
+    this.dataRevision = this.dataRevision + 1;
     this.alerts = this.repository.listAlerts();
+    // 告警变化立即通知概览页，避免四张统计卡等待轮询才更新
+    this.alertRevision = this.alertRevision + 1;
     this.logs = this.repository.listLogs();
     this.accounts = this.repository.listAccounts();
+    this.favoriteIds = this.repository.listFavoriteNestIds();
     this.notificationsEnabled = this.repository.isNotificationEnabled();
     this.followSystemTheme = !this.repository.isThemeManuallySet();
     const session: Session | null = this.repository.currentSession();
@@ -186,12 +353,15 @@ struct Index {
     if (session !== null) {
       this.username = session.username;
       this.displayName = session.displayName;
+      this.avatarUri = session.avatarUri;
       this.role = session.role;
     } else {
       this.username = '';
       this.displayName = '';
-      this.role = UserRole.User;
+      this.avatarUri = '';
+      this.role = UserRole.Visitor;
     }
+    this.lastSyncAt = Date.now();
     this.refreshFocusedNest();
   }
 
@@ -269,15 +439,20 @@ struct Index {
     this.signedIn = false;
     this.username = '';
     this.displayName = '';
-    this.role = UserRole.User;
+      this.avatarUri = '';
+    this.role = UserRole.Visitor;
     this.nests = [];
     this.alerts = [];
     this.logs = [];
     this.accounts = [];
+    this.favoriteIds = [];
     this.detailNestId = '';
     this.logsVisible = false;
     this.usersVisible = false;
     this.editAccountId = '';
+    this.alertSettingsVisible = false;
+    this.profileEditVisible = false;
+    this.accountSecurityVisible = false;
     this.addNestVisible = false;
     this.toast('已退出登录');
     this.loginTimer = setTimeout(() => this.showLogin(), 260);
@@ -304,7 +479,7 @@ struct Index {
       return false;
     }
     if (!this.repository.hasPermission(permission)) {
-      this.toast('无权访问' + label + '，该功能仅管理员可用');
+      this.toast('无权访问' + label + '，当前角色权限不足');
       return false;
     }
     return true;
@@ -333,6 +508,24 @@ struct Index {
       return;
     }
     this.addNestVisible = true;
+  }
+
+  /** 打开本地机巢数据编辑页（01 由开发板提供，不在编辑范围）。 */
+  private openEditNestData(): void {
+    if (!this.requirePermission(Permission.Config, '修改机巢数据')) {
+      return;
+    }
+    this.editDataVisible = true;
+  }
+
+  private saveNestData(edit: LocalNestEdit): void {
+    if (!this.requirePermission(Permission.Config, '修改机巢数据')) {
+      return;
+    }
+    if (this.repository.updateLocalNestData(edit)) {
+      this.syncData();
+      this.toast('机巢数据已更新，告警已同步');
+    }
   }
 
   private submitNest(name: string, deviceId: string, longitude: number, latitude: number): void {
@@ -474,13 +667,63 @@ struct Index {
     }
   }
 
-  private selfCheck(): void {
+  private openSelfCheck(): void {
+    if (!this.requirePermission(Permission.Control, '一键自检')) {
+      return;
+    }
+    this.selfCheckVisible = true;
+  }
+
+  /** 打开独立告警记录页，可带概览卡片的筛选范围。 */
+  private openAlertRecords(scope: AlertScope): void {
     if (!this.ensureSignedIn()) {
       return;
     }
-    const result = this.repository.runSelfCheck();
-    this.syncData();
-    this.toast('自检完成：' + result.deviceCount.toString() + ' 台设备，' + result.alarmCount.toString() + ' 台告警');
+    this.alertScope = scope;
+    this.alertRecordsVisible = true;
+  }
+
+  /** 打开告警时间轴页。 */
+  private openTimeline(): void {
+    if (!this.ensureSignedIn()) {
+      return;
+    }
+    this.timelineVisible = true;
+  }
+
+  private openAlertSettings(): void {
+    if (!this.requirePermission(Permission.Config, '告警设置')) {
+      return;
+    }
+    this.alertSettingsVisible = true;
+  }
+
+  private openProfileEdit(): void {
+    if (!this.ensureSignedIn()) {
+      return;
+    }
+    this.profileEditVisible = true;
+  }
+
+  private openAccountSecurity(): void {
+    if (!this.ensureSignedIn()) {
+      return;
+    }
+    this.accountSecurityVisible = true;
+  }
+
+  private saveProfile(displayName: string, avatarUri: string): void {
+    if (this.repository.updateProfile(displayName, avatarUri)) {
+      this.syncData();
+      this.profileEditVisible = false;
+      this.toast('个人资料已更新');
+    }
+  }
+
+  private handlePasswordChanged(): void {
+    this.accountSecurityVisible = false;
+    this.signOut();
+    this.toast('密码已修改，请使用新密码重新登录');
   }
 
   private refresh(): void {
@@ -491,7 +734,7 @@ struct Index {
   /* ---------------- 告警 ---------------- */
 
   private markAllRead(): void {
-    if (!this.ensureSignedIn()) {
+    if (!this.requirePermission(Permission.Control, '告警处置')) {
       return;
     }
     const count: number = this.repository.markAllAlertsRead();
@@ -500,7 +743,7 @@ struct Index {
   }
 
   private markAlertRead(alertId: string): void {
-    if (!this.ensureSignedIn()) {
+    if (!this.requirePermission(Permission.Control, '告警处置')) {
       return;
     }
     if (this.repository.markAlertRead(alertId)) {
@@ -509,7 +752,7 @@ struct Index {
   }
 
   private resolveAlert(alertId: string): void {
-    if (!this.ensureSignedIn()) {
+    if (!this.requirePermission(Permission.Control, '告警处置')) {
       return;
     }
     if (this.repository.markAlertHandled(alertId)) {
@@ -631,6 +874,29 @@ struct Index {
   private applyWindowTheme(dark: boolean): void {
     WindowChrome.getInstance().updateTheme(dark, this.scheme().pageBackground);
     this.applyAppColorMode(dark);
+    this.applyStartWindowBackground();
+  }
+
+  /**
+   * 把当前主题的页面底色同步给系统启动页。
+   *
+   * 系统启动页只能跟随系统深浅色，读不到应用内主题；启动后写回窗口管理器，
+   * 下次冷启动即可使用与应用当前主题一致的启动页底色。
+   */
+  private applyStartWindowBackground(): void {
+    try {
+      const background: string = this.scheme().pageBackground;
+      if (background.length !== 7 || background.charAt(0) !== '#') {
+        return;
+      }
+      const value: number = Number.parseInt(background.substring(1), 16);
+      window.setStartWindowBackgroundColor('entry', 'EntryAbility', ColorMetrics.numeric(value))
+        .catch((error: Object) => {
+          Logger.warn('Failed to set start window background: ' + JSON.stringify(error));
+        });
+    } catch (error) {
+      Logger.warn('Failed to set start window background');
+    }
   }
 
   /**
@@ -679,7 +945,7 @@ struct Index {
       title: '关于系统',
       systemMaterial: AppMaterial.dialog(),
       transition: this.dialogTransition(),
-      message: '无人机机巢管控系统\n版本：v2.2.0\n技术栈：ArkTS / ArkUI · HarmonyOS',
+      message: '无人机机巢管控系统\n版本：' + AppConstants.APP_VERSION + '\n技术栈：ArkTS / ArkUI · HarmonyOS',
       confirm: {
         value: '知道了',
         action: () => {
@@ -694,15 +960,14 @@ struct Index {
   private startLink(): void {
     this.linkConfig = this.repository.getLinkConfig();
     this.link.onState = (state: MqttState, detail: string) => this.applyLinkState(state, detail);
+    this.link.onTraffic = (direction: string, topic: string, payload: string) => {
+      this.pushMqttLog(direction, topic, payload, LogKind.MqttMessage);
+    };
     this.link.onTelemetry = (snapshot: TelemetrySnapshot) => this.applyTelemetry(snapshot);
     this.link.onEvent = (event: DeviceEvent) => this.applyDeviceEvent(event);
     if (!this.linkConfig.isUsable()) {
       this.applyLinkState(MqttState.Idle, '未配置');
       return;
-    }
-    // 配置了设备 ID 就先确保列表里有对应机巢，避免遥测落到别的演示设备上
-    if (this.repository.ensureLinkedNest(this.linkConfig.deviceId) !== null) {
-      this.syncData();
     }
     if (!this.linkConfig.autoConnect) {
       this.applyLinkState(MqttState.Idle, '已配置（未自动连接）');
@@ -712,9 +977,15 @@ struct Index {
   }
 
   private applyLinkState(state: MqttState, detail: string): void {
+    const wasConnected: boolean = this.linkConnected;
+    this.linkConnected = state === MqttState.Connected;
+    this.repository.setLinkedNestConnected(this.linkConnected);
+    this.syncData();
     if (state === MqttState.Connected) {
       this.linkText = 'MQTT 已连接';
       this.linkError = '';
+      this.pushMqttLog('连接', this.linkConfig.host + ':' + this.linkConfig.port.toString(),
+        '设备 ' + this.linkConfig.deviceId, LogKind.MqttConnected);
       return;
     }
     if (state === MqttState.Connecting) {
@@ -724,18 +995,50 @@ struct Index {
     if (state === MqttState.Failed) {
       this.linkText = 'MQTT 连接失败';
       this.linkError = detail;
+      this.pushMqttLog('失败', this.linkConfig.host + ':' + this.linkConfig.port.toString(),
+        detail, LogKind.MqttDisconnected);
       return;
     }
     if (state === MqttState.Disconnected) {
       this.linkText = 'MQTT 已断开';
       this.linkError = detail;
+      this.pushMqttLog('断开', this.linkConfig.host + ':' + this.linkConfig.port.toString(),
+        detail, LogKind.MqttDisconnected);
       return;
+    }
+    if (wasConnected) {
+      this.pushMqttLog('断开', this.linkConfig.host + ':' + this.linkConfig.port.toString(),
+        '主动断开连接', LogKind.MqttDisconnected);
     }
     this.linkText = detail.length > 0 ? 'MQTT ' + detail : 'MQTT 未连接';
   }
 
+  /**
+   * 追加一条 MQTT 实时日志，并同步写入后台日志。
+   *
+   * @param tag 连接 / 接收 / 发送 / 断开 / 失败
+   * @param topic 主题或地址
+   * @param detail 摘要
+   * @param kind 需要持久化时的日志类型
+   */
+  private pushMqttLog(tag: string, topic: string, detail: string, kind?: LogKind): void {
+    const entry: MqttLogEntry = new MqttLogEntry();
+    entry.time = Date.now();
+    entry.tag = tag;
+    entry.topic = topic;
+    entry.detail = detail.length > 160 ? detail.substring(0, 160) + '…' : detail;
+    this.mqttLogs = [entry].concat(this.mqttLogs).slice(0, 50);
+    if (kind !== undefined) {
+      this.repository.recordMqttLog(kind, topic, tag + ' · ' + entry.detail, detail);
+    }
+  }
+
   /** 属性上报：写入仓库并按 1 秒节流刷新界面。 */
   private applyTelemetry(snapshot: TelemetrySnapshot): void {
+    if (!this.linkConnected) {
+      // 链路未连接时不接收数据，离线设备的数据保持最后一次上报
+      return;
+    }
     // 设备实际 ID 与配置不一致时，以设备为准修正，保证指令发到正确的主题
     if (snapshot.deviceId.length > 0 && snapshot.deviceId !== this.linkConfig.deviceId) {
       this.link.adoptDeviceId(snapshot.deviceId);
@@ -810,6 +1113,38 @@ struct Index {
     this.sensorsVisible = true;
   }
 
+  /** 打开环境趋势页。 */
+  private openEnvTrend(): void {
+    this.envTrendVisible = true;
+  }
+
+  /** 打开「了解更多」警方提示海报。 */
+  private openNotice(): void {
+    this.noticeVisible = true;
+  }
+
+  /** 打开按状态筛选的设备列表。 */
+  private openNestList(filter: HomeFilter): void {
+    this.nestListFilter = filter;
+    this.nestListPickMode = false;
+    this.nestListVisible = true;
+  }
+
+  /** 打开设备列表并进入「点击添加常用」模式。 */
+  private openFavoriteList(): void {
+    this.nestListFilter = HomeFilter.All;
+    this.nestListPickMode = true;
+    this.nestListVisible = true;
+  }
+
+  /** 切换常用机巢（设备列表长按）。 */
+  private toggleFavorite(nestId: string): void {
+    const wasFavorite: boolean = this.favoriteIds.includes(nestId);
+    this.repository.toggleFavoriteNest(nestId);
+    this.favoriteIds = this.repository.listFavoriteNestIds();
+    this.toast(wasFavorite ? '已移出常用机巢' : '已加入常用机巢');
+  }
+
   /** 自测：向设备主题发一条模拟上报，验证解析与界面刷新链路。 */
   private sendTestTelemetry(): void {
     const sent: boolean = this.link.publishSampleTelemetry();
@@ -833,6 +1168,10 @@ struct Index {
   mainShell() {
     MainShell({
       signedIn: this.signedIn,
+      homeRequest: this.homeRequest,
+      onTabChange: (tab: number) => {
+        this.currentTab = tab;
+      },
       username: this.username,
       displayName: this.displayName,
       role: this.role,
@@ -840,11 +1179,16 @@ struct Index {
       alerts: this.alerts,
       notificationsEnabled: this.notificationsEnabled,
       followSystemTheme: this.followSystemTheme,
+      lastSyncAt: this.lastSyncAt,
       onSignIn: () => this.showLogin(),
       onAddNest: () => this.openAddNest(),
       onOpenDetail: (nestId: string) => this.openDetail(nestId),
-      onReadAlert: (alertId: string) => this.markAlertRead(alertId),
-      onResolveAlert: (alertId: string) => this.resolveAlert(alertId),
+      onOpenAlertRecords: (scope: AlertScope) => this.openAlertRecords(scope),
+      onOpenTimeline: () => this.openTimeline(),
+      avatarUri: this.avatarUri,
+      onOpenAlertSettings: () => this.openAlertSettings(),
+      onOpenProfileEdit: () => this.openProfileEdit(),
+      onOpenAccountSecurity: () => this.openAccountSecurity(),
       onMarkAllRead: () => this.markAllRead(),
       onOpenLogs: () => this.openLogs(),
       onOpenUsers: () => this.openUsers(),
@@ -856,9 +1200,15 @@ struct Index {
       onToast: (message: string) => this.toast(message),
       linkText: this.linkText,
       onOpenLink: () => this.openLinkSettings(),
+      onEditNestData: () => this.openEditNestData(),
       onScan: () => this.startScan(),
-      onSelfCheck: () => this.selfCheck(),
+      onSelfCheck: () => this.openSelfCheck(),
       onRefresh: () => this.refresh(),
+      onOpenEnvTrend: () => this.openEnvTrend(),
+      onOpenNotice: () => this.openNotice(),
+      onOpenNestList: (filter: HomeFilter) => this.openNestList(filter),
+      onOpenFavoriteList: () => this.openFavoriteList(),
+      favoriteIds: this.favoriteIds,
       onDeleteNests: (nestIds: string[]) => this.deleteNests(nestIds),
       onDeleteAlerts: (alertIds: string[]) => this.deleteAlerts(alertIds)
     })
@@ -882,7 +1232,7 @@ struct Index {
       }
 
       if (this.loginVisible) {
-        Stack({ alignContent: Alignment.Bottom }) {
+        Stack({ alignContent: this.wide ? Alignment.Center : Alignment.Bottom }) {
           Column()
             .width('100%')
             .height('100%')
@@ -891,15 +1241,40 @@ struct Index {
             .transition(TransitionEffect.OPACITY.animation({ duration: 200 }))
 
           LoginSheet({
+            centered: this.wide,
             onLogin: (username: string, password: string, remember: boolean) =>
             this.handleLogin(username, password, remember),
             onRegister: (username: string, password: string) => this.handleRegister(username, password),
             onClose: () => this.hideLogin()
           })
-            .transition(TransitionEffect.translate({ y: '100%' }).animation({ duration: 280, curve: Curve.EaseOut }))
+            .transition(this.wide ?
+              TransitionEffect.scale({ x: 0.96, y: 0.96 })
+                .combine(TransitionEffect.OPACITY)
+                .animation({ duration: 220, curve: Curve.EaseOut }) :
+              TransitionEffect.translate({ y: '100%' }).animation({ duration: 280, curve: Curve.EaseOut }))
         }
         .width('100%')
         .height('100%')
+      }
+
+      if (this.nestListVisible) {
+        NestListPage({
+          nests: this.nests,
+          initialFilter: this.nestListFilter,
+          pickMode: this.nestListPickMode,
+          favoriteIds: this.favoriteIds,
+          onToggleFavorite: (nestId: string) => this.toggleFavorite(nestId),
+          onSelfCheck: () => this.openSelfCheck(),
+          onRefresh: () => this.refresh(),
+          onAddNest: () => this.openAddNest(),
+          onDeleteNests: (nestIds: string[]) => this.deleteNests(nestIds),
+          onBack: () => {
+            this.nestListVisible = false;
+            this.requestHome();
+          },
+          onOpen: (nestId: string) => this.openDetail(nestId)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
       }
 
       if (this.addNestVisible) {
@@ -910,6 +1285,86 @@ struct Index {
           onSubmit: (name: string, deviceId: string, longitude: number, latitude: number) =>
           this.submitNest(name, deviceId, longitude, latitude)
         })
+          .transition(TransitionEffect.translate({ y: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
+      if (this.editDataVisible) {
+        EditNestDataPage({
+          nests: this.nests,
+          onBack: () => {
+            this.editDataVisible = false;
+          },
+          onSave: (edit: LocalNestEdit) => this.saveNestData(edit)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
+      if (this.alertRecordsVisible) {
+        AlertRecordsPage({
+          alerts: this.alerts,
+          nests: this.nests,
+          initialScope: this.alertScope,
+          canManage: this.role === UserRole.Admin,
+          onBack: () => {
+            this.alertRecordsVisible = false;
+            this.requestHome();
+          },
+          onRead: (alertId: string) => this.markAlertRead(alertId),
+          onResolve: (alertId: string) => this.resolveAlert(alertId),
+          onMarkAllRead: () => this.markAllRead(),
+          onDeleteAlerts: (alertIds: string[]) => this.deleteAlerts(alertIds),
+          onToast: (message: string) => this.toast(message),
+          onOpenNest: (nestId: string) => this.openDetail(nestId)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
+      if (this.timelineVisible) {
+        AlertTimelinePage({
+          alerts: this.alerts,
+          nests: this.nests,
+          onBack: () => {
+            this.timelineVisible = false;
+            this.requestHome();
+          },
+          onOpenNest: (nestId: string) => this.openDetail(nestId)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
+      if (this.alertSettingsVisible) {
+        AlertSettingsPage({
+          onBack: () => {
+            this.alertSettingsVisible = false;
+          },
+          onSaved: () => this.syncData(),
+          onToast: (message: string) => this.toast(message)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
+      if (this.profileEditVisible) {
+        ProfileEditPage({
+          displayName: this.displayName.length > 0 ? this.displayName : this.username,
+          avatarUri: this.avatarUri,
+          onBack: () => {
+            this.profileEditVisible = false;
+          },
+          onSave: (name: string, avatar: string) => this.saveProfile(name, avatar),
+          onToast: (message: string) => this.toast(message)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
+      if (this.accountSecurityVisible) {
+        AccountSecurityPage({
+          onBack: () => {
+            this.accountSecurityVisible = false;
+          },
+          onPasswordChanged: () => this.handlePasswordChanged(),
+          onToast: (message: string) => this.toast(message)
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
       }
 
       if (this.detailNestId.length > 0) {
@@ -918,7 +1373,9 @@ struct Index {
           resultText: this.commandResult,
           resultError: this.commandResultIsError,
           issued: this.issuedCommand,
-          onClose: () => this.closeDetail(),
+          onClose: () => {
+            this.closeDetail();
+          },
           onCommand: (command: NestCommand) => this.runCommand(command),
           onOpenSensors: () => this.openSensors()
         })
@@ -940,11 +1397,23 @@ struct Index {
           .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
       }
 
+      if (this.envTrendVisible) {
+        EnvTrendPage({
+          nests: this.nests,
+          onBack: () => {
+            this.envTrendVisible = false;
+            this.requestHome();
+          }
+        })
+          .transition(TransitionEffect.translate({ x: '100%' }).animation({ duration: 260, curve: Curve.EaseOut }))
+      }
+
       if (this.linkVisible) {
         LinkSettingsPage({
           config: this.linkConfig,
           stateText: this.linkText + (this.linkError.length > 0 ? ' · ' + this.linkError : ''),
           lastError: this.linkError,
+          mqttLogs: this.mqttLogs,
           onBack: () => {
             this.linkVisible = false;
           },
@@ -968,12 +1437,17 @@ struct Index {
       if (this.usersVisible) {
         UsersPage({
           users: this.accounts,
+          currentUsername: this.username,
           onBack: () => {
             this.usersVisible = false;
           },
           onEdit: (accountId: string) => {
             this.editAccountId = accountId;
-          }
+          },
+          onRoleChanged: () => {
+            this.accounts = this.repository.listAccounts();
+          },
+          onToast: (message: string) => this.toast(message)
         })
       }
 
@@ -986,6 +1460,34 @@ struct Index {
           },
           onSave: (username: string, password: string) => this.saveAccount(username, password)
         })
+          .transition(TransitionEffect.scale({ x: 0.94, y: 0.94 })
+            .combine(TransitionEffect.OPACITY)
+            .animation({ duration: 220, curve: Curve.EaseOut }))
+      }
+
+      if (this.noticeVisible) {
+        NoticePage({
+          onClose: () => {
+            this.noticeVisible = false;
+          }
+        })
+          .transition(TransitionEffect.OPACITY.animation({ duration: 180 }))
+      }
+
+      if (this.selfCheckVisible) {
+        SelfCheckDialog({
+          onClose: () => {
+            this.selfCheckVisible = false;
+          },
+          onFinished: () => this.syncData(),
+          onView: () => {
+            this.selfCheckVisible = false;
+            this.openAlertRecords(AlertScope.All);
+          }
+        })
+          .transition(TransitionEffect.scale({ x: 0.94, y: 0.94 })
+            .combine(TransitionEffect.OPACITY)
+            .animation({ duration: 200, curve: Curve.EaseOut }))
       }
 
       if (this.toastMessage.length > 0) {
@@ -998,6 +1500,9 @@ struct Index {
         .width('100%')
         .height('100%')
         .hitTestBehavior(HitTestMode.None)
+        .transition(TransitionEffect.translate({ y: 16 })
+          .combine(TransitionEffect.OPACITY)
+          .animation({ duration: 200, curve: Curve.EaseOut }))
       }
     }
     .width('100%')

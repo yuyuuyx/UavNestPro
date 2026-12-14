@@ -37,6 +37,10 @@ export class NestSceneController {
   emergencyStop: () => void = () => {
   };
 
+  /** 复位视角（恢复默认机位并重新开启自动旋转）。 */
+  resetView: () => void = () => {
+  };
+
   /** 视图销毁后复位，避免页面继续调用已失效的回调。 */
   reset(): void {
     this.ready = false;
@@ -53,6 +57,8 @@ export class NestSceneController {
     this.stopCharging = () => {
     };
     this.emergencyStop = () => {
+    };
+    this.resetView = () => {
     };
   }
 }

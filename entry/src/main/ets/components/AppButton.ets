@@ -78,6 +78,7 @@ export struct AppButton {
       color: this.kind === ButtonKind.Danger ? this.scheme().danger : this.scheme().border
     })
     .opacity(this.isEnabled && !this.loading ? 1 : 0.45)
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
     .onClick(() => {
       if (this.isEnabled && !this.loading) {
         this.onTap();
